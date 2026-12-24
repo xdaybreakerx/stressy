@@ -292,6 +292,9 @@ test('axe finds no serious or critical issues in Setup, dialogs, Running and Pau
     await page.locator('#readiness-open').click();
     await audit();
     await page.keyboard.press('Escape');
+    await page.locator('#unattended-open').click();
+    await audit();
+    await page.keyboard.press('Escape');
   }
   await launch(page, 60);
   await expect(page.locator('#session-status')).toContainText('RUNNING');

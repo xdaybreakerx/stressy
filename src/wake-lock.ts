@@ -12,7 +12,7 @@ export class WakeLock {
     this.sentinel = undefined;
     const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<Sentinel> } };
     if (!nav.wakeLock) {
-      this.status('Wake lock unavailable. Configure macOS sleep settings for unattended use.');
+      this.status('Wake lock unavailable. Configure system sleep settings for unattended use.');
       return;
     }
     try {
@@ -32,7 +32,7 @@ export class WakeLock {
       this.changed(true, false);
       this.status('Screen wake lock acquired; uninterrupted execution is not guaranteed.');
     } catch {
-      this.status('Screen wake lock refused. Configure macOS sleep settings for unattended use.');
+      this.status('Screen wake lock refused. Configure system sleep settings for unattended use.');
     }
   }
   release(): void {

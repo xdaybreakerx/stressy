@@ -35,7 +35,7 @@ import {
   checkLabel,
   type FieldId,
   formatTime,
-  localDateTime,
+  logWindowText,
   plural,
   recordedAnomalies,
   timeLabel,
@@ -1103,7 +1103,7 @@ async function application(): Promise<void> {
         id => `${id.toUpperCase()} last 30-minute trend: ${signedChange(rateChange(s, id, 900000))}`,
       ),
       `${(s.anomalies || []).filter(a => a.severity === 'critical' && a.t >= (s.lastHeartbeatAt || 0) - 600000).length} critical anomalies recorded in the final ten minutes.`,
-      `Check system and panic logs around the last heartbeat. Copy log window provides a command; Stressy has not read those logs.`,
+      `Check system logs around the last heartbeat. Copy log window provides commands for macOS, Windows and Linux; Stressy has not read those logs.`,
     ];
     for (const value of known) {
       const li = document.createElement('li');
@@ -1115,9 +1115,7 @@ async function application(): Promise<void> {
   button('copy-log-window').addEventListener('click', () => {
     const s = controller.session!,
       t = selectedAnomaly?.t || s.lastHeartbeatAt || Date.parse(s.lastCheckpointAt || s.startedAt),
-      from = localDateTime(t - 180000),
-      to = localDateTime(t + 180000);
-    const command = `${from} to ${to} (local time)\nlog show --start '${from}' --end '${to}'`;
+      command = logWindowText(t);
     if (!navigator.clipboard) {
       showError(command);
       return;
@@ -1130,18 +1128,23 @@ async function application(): Promise<void> {
       })
       .catch(() => showError(command));
   });
-  button('copy-helper').addEventListener('click', () => {
-    if (!navigator.clipboard) {
-      showError('Clipboard unavailable. Copy caffeinate -dims from the checklist.');
-      return;
-    }
-    void navigator.clipboard
-      .writeText('caffeinate -dims')
-      .then(() => {
-        button('copy-helper').textContent = 'Copied · stop with Control-C';
-      })
-      .catch(() => showError('Clipboard unavailable. Copy caffeinate -dims from the checklist.'));
-  });
+  for (const copyButton of document.querySelectorAll<HTMLButtonElement>('[data-copy]'))
+    copyButton.addEventListener('click', () => {
+      const command = copyButton.dataset.copy!;
+      if (!navigator.clipboard) {
+        showError(`Clipboard unavailable. Copy ${command} from the checklist.`);
+        return;
+      }
+      void navigator.clipboard
+        .writeText(command)
+        .then(() => {
+          copyButton.textContent = 'Copied';
+          setTimeout(() => {
+            copyButton.textContent = 'Copy';
+          }, 4000);
+        })
+        .catch(() => showError(`Clipboard unavailable. Copy ${command} from the checklist.`));
+    });
   async function showSessions(): Promise<void> {
     const list = element('session-list');
     list.replaceChildren();

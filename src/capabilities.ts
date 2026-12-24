@@ -30,7 +30,7 @@ export async function detectCapabilities(engines: Engine[], storage: SessionStor
     reason:
       'wakeLock' in navigator
         ? 'API present; acquisition is checked at Start and may be refused.'
-        : 'Use macOS sleep settings or the optional Terminal helper.',
+        : 'Prevent sleep in system settings; see the unattended checklist.',
   };
   result.offline = {
     available: 'serviceWorker' in navigator && isSecureContext,

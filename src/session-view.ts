@@ -35,6 +35,20 @@ export function localDateTime(t: number): string {
   const d = new Date(t);
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 }
+/** Local time window around an event, with one system-log command per OS on its own line, ready to paste. */
+export function logWindowText(t: number): string {
+  const from = localDateTime(t - 180000),
+    to = localDateTime(t + 180000);
+  return [
+    `${from} to ${to} (local time)`,
+    'macOS (Terminal):',
+    `log show --start '${from}' --end '${to}'`,
+    'Windows (PowerShell):',
+    `Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=[datetime]'${from}'; EndTime=[datetime]'${to}'}`,
+    'Linux (terminal):',
+    `journalctl --since '${from}' --until '${to}'`,
+  ].join('\n');
+}
 /** h:mm:ss for reports. */
 export function formatDuration(ms: number): string {
   const n = wholeSeconds(ms);

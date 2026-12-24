@@ -203,3 +203,51 @@ test('dialogs name their action, show errors and keep focus after deleting', asy
   await page.keyboard.press('Escape');
   await expect(page.locator('#sessions-dialog .dialog-error')).toHaveCount(0);
 });
+
+test('copy log window includes macOS, Windows and Linux commands for the same local range, and the checklist covers all three', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const copied: string[] = [];
+    (window as any).__copied = copied;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          copied.push(value);
+        },
+      },
+    });
+  });
+  await ready(page);
+  await page.locator('#unattended-open').click();
+  const dialog = page.locator('#unattended-dialog');
+  await expect(dialog).not.toContainText('Safari');
+  await expect(dialog).toContainText('macOS');
+  await expect(dialog).toContainText('Windows');
+  await expect(dialog).toContainText('Linux');
+  await dialog.getByRole('button', { name: 'Copy macOS keep-awake command' }).click();
+  await dialog.getByRole('button', { name: 'Copy Linux keep-awake command' }).click();
+  await page.keyboard.press('Escape');
+  await configure(page, 'cpu', 2);
+  await start(page, 'COMPLETE');
+  await page.locator('#copy-log-window').click();
+  await expect(page.locator('#copy-log-window')).toHaveText('Copied log window');
+  const copied = await page.evaluate(() => (window as any).__copied as string[]);
+  expect(copied[0]).toBe('caffeinate -dims');
+  expect(copied[1]).toBe('systemd-inhibit --what=sleep:idle sleep infinity');
+  const logWindow = copied[2];
+  const match = /^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) to (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \(local time\)\n/.exec(
+    logWindow,
+  );
+  expect(match).not.toBeNull();
+  const [, from, to] = match!;
+  expect(logWindow.split('\n').slice(1)).toEqual([
+    'macOS (Terminal):',
+    `log show --start '${from}' --end '${to}'`,
+    'Windows (PowerShell):',
+    `Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=[datetime]'${from}'; EndTime=[datetime]'${to}'}`,
+    'Linux (terminal):',
+    `journalctl --since '${from}' --until '${to}'`,
+  ]);
+});
