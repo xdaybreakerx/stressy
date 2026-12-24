@@ -289,11 +289,6 @@
     color: var(--panel);
     font-size: 12px;
   }
-  .beta {
-    font: 600 10px var(--mono);
-    letter-spacing: 0.08em;
-    color: var(--muted);
-  }
   .header .small,
   .display-link {
     display: inline-flex;
