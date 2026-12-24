@@ -1,6 +1,6 @@
 export const ENGINE_IDS = ['cpu', 'gpu', 'memory', 'media'] as const;
 export type EngineId = (typeof ENGINE_IDS)[number];
-export type Capability = { available: boolean; reason: string };
+export type Capability = { available: boolean; reason: string; graphics?: string };
 export type Capabilities = Record<EngineId | 'storage' | 'wakeLock' | 'offline', Capability>;
 export type ProfileId = 'combined' | 'compute' | 'dynamic' | 'cpu' | 'gpu' | 'memory' | 'media' | 'endurance';
 export type Intensity = 'low' | 'medium' | 'high' | 'extra-high';
@@ -35,6 +35,8 @@ export interface EngineEvent {
 }
 export interface Engine {
   readonly id: EngineId;
+  /** Graphics name of the context last started, as the browser gives it; empty if it gave none. */
+  readonly graphics?: string;
   probe(): Promise<Capability>;
   start(sessionId: string, config: EngineConfig, seed: number): Promise<void>;
   /** Stops work until the engine is started again; Resume always restarts engines. */
@@ -133,6 +135,8 @@ export interface Session {
   config: RunConfig;
   effectiveEngines: EngineId[];
   omissions: Partial<Record<EngineId, string>>;
+  /** Graphics names of the contexts that ran, one per change; absent if none was recorded. */
+  graphics?: string[];
   capabilities: Capabilities;
   status: SessionStatus;
   startedAt: string;

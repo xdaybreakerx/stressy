@@ -1,5 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { OPEN_ENDED, ready, configure, advanced, closeAdvanced, start, stop, report, waitForCounter } from './helpers';
+import {
+  OPEN_ENDED,
+  ready,
+  configure,
+  advanced,
+  closeAdvanced,
+  start,
+  stop,
+  report,
+  waitForCounter,
+  downloadText,
+} from './helpers';
 
 test('CPU completes with observed work and exports truthful configuration', async ({ page }) => {
   const errors: string[] = [];
@@ -292,4 +303,34 @@ test('every configured GPU pass is shaded rather than discarded as hidden overdr
   });
   await stop(page);
   expect(cost.eight, JSON.stringify(cost)).toBeGreaterThan(cost.one * 3);
+});
+
+test('pre-flight details and the report name the graphics the same way', async ({ page }) => {
+  await ready(page);
+  test.skip(!(await page.locator('#profile option[value=gpu]').isEnabled()), 'WebGL2 is unavailable on this fixture.');
+  await configure(page, 'gpu', 60);
+  await page.locator('#readiness-open').click();
+  const detail = await page.locator('#capabilities li', { hasText: 'Graphics: ' }).textContent();
+  await page.locator('#readiness-dialog [data-close]').click();
+  const label = detail!.split('Graphics: ')[1];
+  expect(label).not.toMatch(/Not recorded|gave no name/);
+  await start(page);
+  await stop(page);
+  expect((await report(page)).graphics).toHaveLength(1);
+  expect(await downloadText(page, 'export-report')).toContain(`Graphics (as named by the browser): ${label}\n`);
+});
+
+test('a very long graphics name wraps inside the pre-flight details', async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (key: number) {
+      return key === this.RENDERER ? 'x'.repeat(400) : read.call(this, key);
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await ready(page);
+  test.skip(!(await page.locator('#profile option[value=gpu]').isEnabled()), 'WebGL2 is unavailable on this fixture.');
+  await page.locator('#readiness-open').click();
+  await expect(page.locator('#capabilities')).toContainText('(name cut to fit)');
+  expect(await page.locator('#readiness-dialog').evaluate(d => d.scrollWidth - d.clientWidth)).toBe(0);
 });

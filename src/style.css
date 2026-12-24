@@ -1189,6 +1189,7 @@
   }
   .capabilities li {
     margin: 6px 0;
+    overflow-wrap: anywhere;
   }
   .help-list {
     list-style: disc;

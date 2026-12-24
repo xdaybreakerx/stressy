@@ -33,6 +33,7 @@ import {
   intensityLabel,
   recipeChanges,
   checkLabel,
+  graphicsLabel,
   type FieldId,
   formatTime,
   logWindowText,
@@ -313,7 +314,7 @@ async function application(): Promise<void> {
           | 'pass'
           | 'warn'
           | 'fail',
-        detail: c.reason,
+        detail: c.graphics === undefined ? c.reason : `${c.reason} Graphics: ${graphicsLabel(c.graphics)}`,
       }))
       .concat([
         {
