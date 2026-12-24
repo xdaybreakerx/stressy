@@ -37,11 +37,11 @@ A memory mismatch is an observation about a browser buffer. It is not a RAM verd
 
 ## Presets
 
-Version 3. Reports always store the resolved settings, and those are authoritative.
+Version 4. Reports always store the resolved settings, and those are authoritative.
 
 | Setting | Low | Medium | High | Extra high | Hard limit |
 |---|---|---|---|---|---|
-| CPU workers | 1 | up to 4 | up to 8 | twice the hint, up to 16 | 32 |
+| CPU workers | 1 | up to 4 | up to 8 | twice the hint up to 16, or the hint above 16 up to 32 | 32 |
 | CPU duty | 25% | 50% | 100% | 100% | 100% |
 | GPU size | 512 px | 768 px | 1024 px | 2048 px | 2048 px |
 | Shader iterations | 16 | 48 | 96 | 128 | 128 |
@@ -49,7 +49,7 @@ Version 3. Reports always store the resolved settings, and those are authoritati
 | Memory | 32 MiB | 64 MiB | 128 MiB | 256 MiB | 256 MiB |
 | Video streams | 1 | 1 | 2 | 4 | 4 |
 
-Workers follow the browser's processor hint. Safari reports only 4 or 8, which is why Extra high doubles it.
+Workers follow the browser's processor hint. Safari reports only 4 or 8, which is why Extra high doubles hints of 16 or less; larger hints use one worker per reported thread up to 32.
 
 ## Time and pauses
 

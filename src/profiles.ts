@@ -12,9 +12,10 @@ export const INPUT_BOUNDS = {
   streams: [1, 4, 1],
   seed: [1, 4294967295, 1],
 } as const;
-// Version 3 doubles the Extra high worker hint. Safari reports only 4 or 8
-// processors, so a hint-sized pool leaves larger Macs partly idle.
-export const PRESET_VERSION = 3;
+// Version 3 doubled the Extra high worker hint up to 16 because Safari reports
+// only 4 or 8 processors. Version 4 keeps that behaviour up to 16 and scales
+// Extra high to one worker per hinted thread above 16, up to the hard limit.
+export const PRESET_VERSION = 4;
 export const PROFILE_LABELS: Record<ProfileId, string> = {
   combined: 'Combined stress',
   compute: 'CPU + GPU stress',
@@ -30,7 +31,7 @@ export function preset(intensity: Intensity, concurrency: number): EngineConfig 
   if (intensity === 'extra-high')
     return {
       ...preset('high', concurrency),
-      workers: Math.min(hint * 2, 16),
+      workers: hint <= 16 ? Math.min(hint * 2, 16) : Math.min(hint, INPUT_BOUNDS.workers[1]),
       resolution: 2048,
       complexity: 128,
       passes: 4,
@@ -63,7 +64,7 @@ export function validateConfig(config: RunConfig): void {
   if (
     !(config.profile in PROFILE_LABELS) ||
     !intensities.includes(config.intensity) ||
-    ![1, 2, 3].includes(config.presetVersion)
+    ![1, 2, 3, 4].includes(config.presetVersion)
   )
     throw new Error('Unknown preset.');
   if (JSON.stringify(config.engines) !== JSON.stringify(requestedEngines(config.profile)))

@@ -46,6 +46,71 @@ test('recipes require review before applying and carry no private metadata', asy
   await expect(page.locator('#error')).toContainText('schema');
 });
 
+test('recipes and reports from preset versions 1 to 3 still open with their recorded settings', async ({
+  page,
+  context,
+}) => {
+  const base = await completedRecord(page);
+  await page.close();
+  const p = await context.newPage();
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, get: () => 32 });
+  });
+  await p.goto('/build.json');
+  const legacyCases = [
+    { version: 1 as const, intensity: 'high' as const, workers: 8, id: 'preset-v1' },
+    { version: 2 as const, intensity: 'extra-high' as const, workers: 8, id: 'preset-v2' },
+    { version: 3 as const, intensity: 'extra-high' as const, workers: 16, id: 'preset-v3' },
+  ];
+  const records: Session[] = legacyCases.map((entry, index) => ({
+    ...base,
+    id: entry.id,
+    jobRef: entry.id,
+    startedAt: new Date(Date.parse(base.startedAt) - (3 - index) * 60_000).toISOString(),
+    config: {
+      ...base.config,
+      presetVersion: entry.version,
+      intensity: entry.intensity,
+      settings: { ...base.config.settings, workers: entry.workers },
+    },
+  }));
+  await seed(p, records);
+  await p.goto('/');
+  await expect(p.locator('#session-status')).toContainText('COMPLETE');
+  for (const entry of legacyCases) {
+    await p.locator('#sessions-open').click();
+    const row = p.locator('#session-list li').filter({ hasText: entry.id });
+    await row.getByRole('button', { name: 'Open', exact: true }).click();
+    const exported = await report(p);
+    expect(exported.config.presetVersion).toBe(entry.version);
+    expect(exported.config.settings.workers).toBe(entry.workers);
+  }
+  await p.locator('#new-session').click();
+  await p.locator('[data-intensity=extra-high]').click();
+  await expect(p.locator('#workers')).toHaveValue('32');
+  for (const entry of legacyCases) {
+    const legacyRecipe = {
+      schema: 'stressy.recipe/1',
+      appVersion: '0.2.0',
+      config: {
+        ...base.config,
+        presetVersion: entry.version,
+        intensity: entry.intensity,
+        settings: { ...base.config.settings, workers: entry.workers },
+      },
+    };
+    await p.locator('#recipe-file').setInputFiles({
+      name: `v${entry.version}.json`,
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(legacyRecipe)),
+    });
+    await expect(p.locator('#recipe-dialog')).toBeVisible();
+    await p.locator('#apply-recipe').click();
+    await expect(p.locator('#intensity')).toHaveValue(entry.intensity);
+    await expect(p.locator('#workers')).toHaveValue(String(entry.workers));
+  }
+});
+
 test('annotated history survives retention and deleting requires confirmation', async ({ page, context }) => {
   const base = await completedRecord(page);
   await page.close();

@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { expect, test } from '@playwright/test';
 import {
   OPEN_ENDED,
@@ -161,7 +162,10 @@ test('Extra high resolves bounded settings, allows overrides and exports the pre
   })) {
     await expect(page.locator(`#${id}`)).toHaveValue(value);
   }
-  const workers = await page.evaluate(() => String(Math.min((navigator.hardwareConcurrency || 2) * 2, 16)));
+  const workers = await page.evaluate(() => {
+    const hint = Math.floor(navigator.hardwareConcurrency || 2);
+    return String(hint <= 16 ? Math.min(hint * 2, 16) : Math.min(hint, 32));
+  });
   await expect(page.locator('#workers')).toHaveValue(workers);
   await page.locator('[data-intensity=high]').click();
   await expect(page.locator('#resolution')).toHaveValue('1024');
@@ -176,7 +180,7 @@ test('Extra high resolves bounded settings, allows overrides and exports the pre
   await expect(page.locator('#session-status')).toContainText('COMPLETE');
   const result = await report(page);
   expect(result.config.intensity).toBe('extra-high');
-  expect(result.config.presetVersion).toBe(3);
+  expect(result.config.presetVersion).toBe(4);
   expect(result.config.settings).toEqual({
     workers: 1,
     dutyCycle: 0.1,
@@ -190,6 +194,55 @@ test('Extra high resolves bounded settings, allows overrides and exports the pre
   });
   expect(result.effectiveEngines).toEqual(['cpu']);
   expect(result.engines.cpu.counters.operations).toBeGreaterThan(0);
+});
+test('Extra high scales workers above 16 threads up to 32 while High stays at 8', async ({ page }) => {
+  await page.addInitScript(() => {
+    let hint = 24;
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, get: () => hint });
+    (window as unknown as { setHint: (n: number) => void }).setHint = n => {
+      hint = n;
+    };
+  });
+  await ready(page);
+  for (const [hint, extraHighWorkers] of [
+    [12, '16'],
+    [16, '16'],
+    [24, '24'],
+    [32, '32'],
+    [64, '32'],
+  ] as const) {
+    await page.evaluate(n => (window as unknown as { setHint: (v: number) => void }).setHint(n), hint);
+    await page.locator('[data-intensity=extra-high]').click();
+    await expect(page.locator('#workers')).toHaveValue(extraHighWorkers);
+    await page.locator('[data-intensity=high]').click();
+    await expect(page.locator('#workers')).toHaveValue('8');
+  }
+});
+test('maximum 32 CPU workers keep the page responsive and Stop within a second', async ({ page }) => {
+  // Extra high never starts more than two workers per thread; ten per core only shows starvation.
+  test.skip(availableParallelism() < 8, '32 busy workers starve the page on a small CI machine.');
+  await ready(page);
+  await configure(page, 'cpu', OPEN_ENDED);
+  await advanced(page);
+  await page.locator('#workers').fill('32');
+  await page.locator('#duty').fill('100');
+  await closeAdvanced(page);
+  await start(page);
+  // Wait on the visible counter instead of polling downloads under 32-worker load.
+  await expect(page.locator('#cpu-detail')).toHaveText(/^[1-9].*ops$/);
+  await page.locator('#mark').click();
+  await expect(page.locator('#mark-dialog')).toBeVisible();
+  await page.locator('#mark-note').fill('Responsive at 32 workers');
+  await page.locator('#save-mark').click();
+  await expect(page.locator('#mark-dialog')).toBeHidden();
+  const elapsed = await stop(page);
+  expect(elapsed).toBeLessThan(1000);
+  const result = await report(page);
+  expect(result.status).toBe('stopped');
+  expect(result.config.settings.workers).toBe(32);
+  expect(result.engines.cpu.counters.reportingWorkers).toBe(32);
+  expect(result.engines.cpu.status).toBe('stopped');
+  expect(result.marks?.some(mark => mark.note === 'Responsive at 32 workers')).toBe(true);
 });
 test('memory verifies patterns and repeated stop/start remains usable', async ({ page }) => {
   await ready(page);

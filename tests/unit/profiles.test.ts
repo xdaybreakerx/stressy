@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type RunConfig } from '../../src/types';
-import { preset, requestedEngines, validateConfig, PRESET_VERSION } from '../../src/profiles';
+import { INPUT_BOUNDS, preset, requestedEngines, validateConfig, PRESET_VERSION } from '../../src/profiles';
 
 const config = (profile: RunConfig['profile'] = 'cpu'): RunConfig => ({
   profile,
@@ -12,10 +12,12 @@ const config = (profile: RunConfig['profile'] = 'cpu'): RunConfig => ({
   settings: preset('low', 8),
 });
 describe('configuration safety', () => {
-  it('adds Extra high within existing ceilings while preserving version 1 compatibility', () => {
+  it('adds Extra high within existing ceilings while preserving versions 1 to 3 compatibility', () => {
+    expect(PRESET_VERSION).toBe(4);
     const high = preset('high', 128),
       extra = preset('extra-high', 128);
-    expect(extra.workers).toBe(16);
+    expect(extra.workers).toBe(INPUT_BOUNDS.workers[1]);
+    expect(extra.workers).toBe(32);
     for (const key of ['resolution', 'complexity', 'passes', 'memoryMiB', 'streams'] as const)
       expect(extra[key]).toBeGreaterThan(high[key]);
     expect(extra.dutyCycle).toBe(high.dutyCycle);
@@ -27,20 +29,45 @@ describe('configuration safety', () => {
         settings: preset(intensity, 128),
       };
       expect(() => validateConfig(run)).not.toThrow();
-      const legacy = () => validateConfig({ ...run, presetVersion: 1 });
-      if (intensity === 'extra-high') expect(legacy).toThrow('Unknown preset');
-      else expect(legacy).not.toThrow();
+      for (const version of [1, 2, 3] as const) {
+        const legacy = () => validateConfig({ ...run, presetVersion: version });
+        if (version === 1 && intensity === 'extra-high') expect(legacy).toThrow('Unknown preset');
+        else expect(legacy).not.toThrow();
+      }
     }
     const run: RunConfig = { ...config(), presetVersion: PRESET_VERSION, intensity: 'extra-high', settings: extra };
+    expect(() => validateConfig({ ...run, presetVersion: 5 as RunConfig['presetVersion'] })).toThrow('Unknown preset');
+    expect(() => validateConfig({ ...run, settings: { ...extra, workers: 33 } })).toThrow('CPU workers');
     expect(() => validateConfig({ ...run, settings: { ...extra, resolution: 2049 } })).toThrow('GPU resolution');
     expect(() => validateConfig({ ...run, settings: { ...extra, memoryMiB: 260 } })).toThrow('Memory');
   });
-  it('bounds Extra high worker hints and keeps existing preset values reproducible', () => {
-    expect(preset('extra-high', NaN).workers).toBe(4);
-    expect(preset('extra-high', 1).workers).toBe(2);
-    expect(preset('extra-high', 4).workers).toBe(8);
-    expect(preset('extra-high', 8.9).workers).toBe(16);
-    expect(preset('extra-high', 12).workers).toBe(16);
+  it('keeps Extra high identical for hints 1 to 16 and scales above 16 up to the 32-worker limit', () => {
+    const baseExtraHigh = {
+      dutyCycle: 1,
+      resolution: 2048,
+      complexity: 128,
+      passes: 4,
+      memoryMiB: 256,
+      memoryPattern: 'sequential' as const,
+      churn: false,
+      streams: 4,
+    };
+    for (let hint = 1; hint <= 16; hint++) {
+      expect(preset('extra-high', hint)).toEqual({
+        ...baseExtraHigh,
+        workers: Math.min(hint * 2, 16),
+      });
+    }
+    expect(preset('extra-high', NaN)).toEqual({ ...baseExtraHigh, workers: 4 });
+    expect(preset('extra-high', 0)).toEqual({ ...baseExtraHigh, workers: 4 });
+    expect(preset('extra-high', 8.9)).toEqual({ ...baseExtraHigh, workers: 16 });
+    expect(preset('extra-high', 16.9)).toEqual({ ...baseExtraHigh, workers: 16 });
+    expect(preset('extra-high', 17)).toEqual({ ...baseExtraHigh, workers: 17 });
+    expect(preset('extra-high', 24)).toEqual({ ...baseExtraHigh, workers: 24 });
+    expect(preset('extra-high', 24.9)).toEqual({ ...baseExtraHigh, workers: 24 });
+    expect(preset('extra-high', 32)).toEqual({ ...baseExtraHigh, workers: 32 });
+    expect(preset('extra-high', 33)).toEqual({ ...baseExtraHigh, workers: 32 });
+    expect(preset('extra-high', 64)).toEqual({ ...baseExtraHigh, workers: 32 });
     expect(preset('low', 128)).toEqual({
       workers: 1,
       dutyCycle: 0.25,
