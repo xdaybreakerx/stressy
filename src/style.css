@@ -1191,19 +1191,50 @@
     margin: 6px 0;
     overflow-wrap: anywhere;
   }
+  .os-help {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+  }
+  .os-help-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
   .help-list {
-    list-style: disc;
-    padding-left: 18px;
+    list-style: none;
+    padding-left: 0;
     margin: 8px 0;
     font-size: 12px;
     color: var(--muted);
   }
   .help-list li {
-    margin: 6px 0;
+    margin: 8px 0;
     overflow-wrap: anywhere;
   }
+  .help-list strong,
   .help-list code {
     color: var(--ink);
+  }
+  .log-commands pre {
+    margin: 4px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--inset);
+    font: 12px var(--mono);
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .command-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
   }
   #recipe-diff {
     font: 12px var(--mono);

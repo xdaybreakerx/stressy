@@ -26,16 +26,20 @@ import { canonical, parseRecipe, recipe, reportText, servingModeLabel } from './
 import { Timeline } from './timeline';
 import {
   describeSession,
+  detectHelpOs,
   durationLabel,
   engineRow,
   errorText,
   fieldProblem,
+  HELP_OS_ORDER,
   intensityLabel,
   recipeChanges,
   checkLabel,
   graphicsLabel,
   type FieldId,
+  type HelpOs,
   formatTime,
+  logWindow,
   logWindowText,
   plural,
   recordedAnomalies,
@@ -629,7 +633,6 @@ async function application(): Promise<void> {
         notesSession = s.id;
         selectedAnomaly = drawerAnomaly = undefined;
         lastLogKey = '';
-        text('copy-log-window', 'Copy log window');
       }
       select('observation').disabled = s.schemaVersion === 1;
       text('active-time', formatTime(s.observedActiveMs));
@@ -1104,7 +1107,7 @@ async function application(): Promise<void> {
         id => `${id.toUpperCase()} last 30-minute trend: ${signedChange(rateChange(s, id, 900000))}`,
       ),
       `${(s.anomalies || []).filter(a => a.severity === 'critical' && a.t >= (s.lastHeartbeatAt || 0) - 600000).length} critical anomalies recorded in the final ten minutes.`,
-      `Check system logs around the last heartbeat. Copy log window provides commands for macOS, Windows and Linux; Stressy has not read those logs.`,
+      `Check system logs around the last heartbeat. Log window provides commands for macOS, Windows and Linux; Stressy has not read those logs.`,
     ];
     for (const value of known) {
       const li = document.createElement('li');
@@ -1113,38 +1116,63 @@ async function application(): Promise<void> {
     }
     openDialog('recovery-dialog');
   });
-  button('copy-log-window').addEventListener('click', () => {
-    const s = controller.session!,
-      t = selectedAnomaly?.t || s.lastHeartbeatAt || Date.parse(s.lastCheckpointAt || s.startedAt),
-      command = logWindowText(t);
+  type HelpOsChoice = HelpOs | 'all';
+  let activeLogWindow: ReturnType<typeof logWindow> | undefined,
+    activeLogWindowAll = '';
+  function setHelpOs(choice: HelpOsChoice): void {
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-os-switch]'))
+      b.setAttribute('aria-pressed', String(b.dataset.os === choice));
+    for (const item of document.querySelectorAll<HTMLElement>('[data-os-item]'))
+      item.hidden = choice !== 'all' && item.dataset.os !== choice;
+  }
+  setHelpOs(detectHelpOs() || 'all');
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-os-switch]'))
+    b.addEventListener('click', () => setHelpOs(b.dataset.os as HelpOsChoice));
+  function copyFromButton(trigger: HTMLButtonElement, value: string, copiedLabel: string, fallback: string): void {
+    const idleLabel = trigger.dataset.idleLabel || trigger.textContent || 'Copy';
+    trigger.dataset.idleLabel = idleLabel;
     if (!navigator.clipboard) {
-      showError(command);
+      showError(fallback);
       return;
     }
     void navigator.clipboard
-      .writeText(command)
+      .writeText(value)
       .then(() => {
-        text('copy-log-window', 'Copied log window');
-        setTimeout(() => text('copy-log-window', 'Copy log window'), 4000);
+        trigger.textContent = copiedLabel;
+        setTimeout(() => {
+          trigger.textContent = idleLabel;
+        }, 4000);
       })
-      .catch(() => showError(command));
+      .catch(() => showError(fallback));
+  }
+  button('copy-log-window').addEventListener('click', () => {
+    const s = controller.session!,
+      t = selectedAnomaly?.t || s.lastHeartbeatAt || Date.parse(s.lastCheckpointAt || s.startedAt);
+    activeLogWindow = logWindow(t);
+    activeLogWindowAll = logWindowText(t);
+    text('log-window-range', activeLogWindow.range);
+    for (const os of HELP_OS_ORDER) text(`log-cmd-${os}`, activeLogWindow.commands[os]);
+    openDialog('log-window-dialog', button('copy-log-window'));
+  });
+  for (const copyButton of document.querySelectorAll<HTMLButtonElement>('[data-copy-log]'))
+    copyButton.addEventListener('click', () => {
+      if (!activeLogWindow) return;
+      const command = activeLogWindow.commands[copyButton.dataset.copyLog as HelpOs];
+      copyFromButton(copyButton, command, 'Copied', 'Clipboard unavailable. Copy the command below.');
+    });
+  button('copy-log-all').addEventListener('click', () => {
+    if (!activeLogWindowAll) return;
+    copyFromButton(
+      button('copy-log-all'),
+      activeLogWindowAll,
+      'Copied all',
+      'Clipboard unavailable. Copy the commands below.',
+    );
   });
   for (const copyButton of document.querySelectorAll<HTMLButtonElement>('[data-copy]'))
     copyButton.addEventListener('click', () => {
       const command = copyButton.dataset.copy!;
-      if (!navigator.clipboard) {
-        showError(`Clipboard unavailable. Copy ${command} from the checklist.`);
-        return;
-      }
-      void navigator.clipboard
-        .writeText(command)
-        .then(() => {
-          copyButton.textContent = 'Copied';
-          setTimeout(() => {
-            copyButton.textContent = 'Copy';
-          }, 4000);
-        })
-        .catch(() => showError(`Clipboard unavailable. Copy ${command} from the checklist.`));
+      copyFromButton(copyButton, command, 'Copied', `Clipboard unavailable. Copy ${command} from the checklist.`);
     });
   async function showSessions(): Promise<void> {
     const list = element('session-list');

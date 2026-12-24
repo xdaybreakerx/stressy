@@ -48,7 +48,7 @@ Runs of 15 minutes or less do not check for slowdown, because the comparison nee
 
 ## If the computer or browser crashes
 
-Open the same address in the same browser. The run appears as Interrupted, with its last saved time. Stressy cannot know the cause. **Copy log window** copies the local time range and a command for checking the system logs around that time: `log show` on macOS, `Get-WinEvent` in PowerShell on Windows, and `journalctl` on Linux.
+Open the same address in the same browser. The run appears as Interrupted, with its last saved time. Stressy cannot know the cause. **Log window** shows the local time range and a command for checking the system logs around that time (`log show` on macOS, `Get-WinEvent` in PowerShell on Windows, and `journalctl` on Linux).
 
 ## Display inspection
 

@@ -336,6 +336,13 @@ test('12-hour four-lane evidence renders quickly, fits 10+ anomalies and retains
       const result = await new AxeBuilder({ page: p }).analyze();
       expect(result.violations.filter(v => ['serious', 'critical'].includes(v.impact || ''))).toEqual([]);
     }
+  for (const theme of ['light', 'dark']) {
+    await setAppearance(p, theme);
+    await p.locator('#copy-log-window').click();
+    const result = await new AxeBuilder({ page: p }).analyze();
+    expect(result.violations.filter(v => ['serious', 'critical'].includes(v.impact || ''))).toEqual([]);
+    await p.keyboard.press('Escape');
+  }
   await p.locator('#review-anomaly-list button').first().click();
   await expect(p.locator('#anomaly-detail')).toContainText('checkpoint');
 });

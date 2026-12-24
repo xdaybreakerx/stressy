@@ -35,18 +35,57 @@ export function localDateTime(t: number): string {
   const d = new Date(t);
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 }
-/** Local time window around an event, with one system-log command per OS on its own line, ready to paste. */
-export function logWindowText(t: number): string {
+export type HelpOs = 'macos' | 'windows' | 'linux';
+export const HELP_OS_ORDER: readonly HelpOs[] = ['macos', 'windows', 'linux'];
+/** Best-effort OS hint for help text only. Never gate workloads or record this in reports. */
+export function detectHelpOs(
+  nav: { userAgentData?: { platform?: string }; platform?: string; userAgent?: string } = typeof navigator ===
+  'undefined'
+    ? {}
+    : (navigator as Navigator & { userAgentData?: { platform?: string } }),
+): HelpOs | undefined {
+  const primary = (nav.userAgentData?.platform || nav.platform || '').toLowerCase();
+  const ua = (nav.userAgent || '').toLowerCase();
+  const combined = `${primary} ${ua}`;
+  if (!combined.trim() || /iphone|ipad|ipod|android|cros|chrome\s*os/.test(combined)) return undefined;
+  const source = primary || ua;
+  if (/mac|darwin/.test(source)) return 'macos';
+  if (/win/.test(source)) return 'windows';
+  if (/linux/.test(source)) return 'linux';
+  return undefined;
+}
+export interface LogWindow {
+  from: string;
+  to: string;
+  range: string;
+  commands: Record<HelpOs, string>;
+}
+/** Local ±3 minute time window around an event, with one runnable command per OS. */
+export function logWindow(t: number): LogWindow {
   const from = localDateTime(t - 180000),
     to = localDateTime(t + 180000);
+  return {
+    from,
+    to,
+    range: `${from} to ${to} (local time)`,
+    commands: {
+      macos: `log show --start '${from}' --end '${to}'`,
+      windows: `Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=[datetime]'${from}'; EndTime=[datetime]'${to}'}`,
+      linux: `journalctl --since '${from}' --until '${to}'`,
+    },
+  };
+}
+/** Local time window around an event, with one system-log command per OS on its own line, ready to paste. */
+export function logWindowText(t: number): string {
+  const w = logWindow(t);
   return [
-    `${from} to ${to} (local time)`,
+    w.range,
     'macOS (Terminal):',
-    `log show --start '${from}' --end '${to}'`,
+    w.commands.macos,
     'Windows (PowerShell):',
-    `Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=[datetime]'${from}'; EndTime=[datetime]'${to}'}`,
+    w.commands.windows,
     'Linux (terminal):',
-    `journalctl --since '${from}' --until '${to}'`,
+    w.commands.linux,
   ].join('\n');
 }
 /** h:mm:ss for reports. */
