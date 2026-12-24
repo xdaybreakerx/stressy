@@ -16,7 +16,6 @@ The workloads use standard web features, so most of the code should carry over. 
 
 - Measure real load in Chrome, Edge and Firefox. GPU work that looks busy can be skipped by the graphics driver, as happened on Apple Silicon.
 - Check presets on computers with many more cores, and on ones with weak graphics.
-- Replace the Mac-only help: `caffeinate`, `log show` and the sleep-settings text.
 - Run the automated tests in Firefox and on Windows.
 
 ## Later, if people need it

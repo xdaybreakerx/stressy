@@ -5,7 +5,10 @@
 1. Save your work. The computer will get hot and slow, and may crash if it has a fault.
 2. Open [stressy.dev](https://stressy.dev).
 3. Connect power, keep a laptop's lid open, and keep the Stressy window visible. Browsers slow down or suspend hidden pages.
-4. Stop the computer sleeping. On a Mac, change the sleep settings, or run `caffeinate -dims` in Terminal and leave it open.
+4. Stop the computer sleeping while plugged in:
+   - **macOS:** change the sleep settings, or run `caffeinate -dims` in Terminal and leave it open (Control-C stops it).
+   - **Windows:** open **Settings > System > Power & battery** (or **Power & sleep** on Windows 10) and set screen and sleep to Never while plugged in.
+   - **Linux:** change the power settings, or run `systemd-inhibit --what=sleep:idle sleep infinity` in a terminal and leave it open (Control-C stops it). The command does not keep the screen on.
 5. To work offline, wait for "Offline assets verified", then reload once before you disconnect.
 
 ## Run
@@ -45,7 +48,7 @@ Runs of 15 minutes or less do not check for slowdown, because the comparison nee
 
 ## If the computer or browser crashes
 
-Open the same address in the same browser. The run appears as Interrupted, with its last saved time. Stressy cannot know the cause. On a Mac, **Copy log window** prepares a `log show` command for checking the system logs around that time.
+Open the same address in the same browser. The run appears as Interrupted, with its last saved time. Stressy cannot know the cause. **Copy log window** copies the local time range and a command for checking the system logs around that time: `log show` on macOS, `Get-WinEvent` in PowerShell on Windows, and `journalctl` on Linux.
 
 ## Display inspection
 

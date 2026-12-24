@@ -9,6 +9,7 @@ import {
   formatTime,
   graphicsLabel,
   localStamp,
+  logWindowText,
   signedChange,
   slowdownNote,
   timeLabel,
@@ -192,6 +193,19 @@ describe('time formats', () => {
     expect(timeLabel(sameDay, s, sameDay)).toBe(new Date(sameDay).toLocaleTimeString());
     expect(timeLabel(sameDay, s, nextDay)).not.toBe(new Date(sameDay).toLocaleTimeString());
     expect(timeLabel(sameDay, s, nextDay).endsWith(new Date(sameDay).toLocaleTimeString())).toBe(true);
+  });
+  it('builds a local log window with matching macOS, Windows and Linux commands', () => {
+    const t = new Date(2026, 11, 24, 9, 5, 0).getTime();
+    const lines = logWindowText(t).split('\n');
+    expect(lines).toEqual([
+      '2026-12-24 09:02:00 to 2026-12-24 09:08:00 (local time)',
+      'macOS (Terminal):',
+      "log show --start '2026-12-24 09:02:00' --end '2026-12-24 09:08:00'",
+      'Windows (PowerShell):',
+      "Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=[datetime]'2026-12-24 09:02:00'; EndTime=[datetime]'2026-12-24 09:08:00'}",
+      'Linux (terminal):',
+      "journalctl --since '2026-12-24 09:02:00' --until '2026-12-24 09:08:00'",
+    ]);
   });
 });
 

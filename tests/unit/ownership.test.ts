@@ -152,8 +152,8 @@ describe('advisory screen wake lock', () => {
     useNavigator({});
     await wakeLock().acquire();
     expect(statuses).toEqual([
-      'Screen wake lock refused. Configure macOS sleep settings for unattended use.',
-      'Wake lock unavailable. Configure macOS sleep settings for unattended use.',
+      'Screen wake lock refused. Configure system sleep settings for unattended use.',
+      'Wake lock unavailable. Configure system sleep settings for unattended use.',
     ]);
     expect(changes).toEqual([]);
   });

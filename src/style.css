@@ -499,6 +499,9 @@
     background: var(--state-crit-bg);
     color: var(--state-crit-fg);
   }
+  .error {
+    white-space: pre-line;
+  }
   .pause-banner,
   .recovered-banner {
     display: flex;
@@ -1187,6 +1190,20 @@
   .capabilities li {
     margin: 6px 0;
     overflow-wrap: anywhere;
+  }
+  .help-list {
+    list-style: disc;
+    padding-left: 18px;
+    margin: 8px 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .help-list li {
+    margin: 6px 0;
+    overflow-wrap: anywhere;
+  }
+  .help-list code {
+    color: var(--ink);
   }
   #recipe-diff {
     font: 12px var(--mono);

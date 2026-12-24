@@ -31,7 +31,7 @@ Stress testing makes a computer hot and slow, and can trigger the fault you are 
 |---|---|
 | Apple Silicon Mac, Safari | Main target. Load measured on an M2 Pro |
 | Intel Mac, Safari | Should run. Current version untested |
-| Windows and Linux | Planned. The page may run, but load is unmeasured and some help text is for Macs only |
+| Windows and Linux | Planned. The page may run, but load is unmeasured |
 
 Details are in [compatibility](docs/COMPATIBILITY.md) and the [roadmap](docs/ROADMAP.md).
 
