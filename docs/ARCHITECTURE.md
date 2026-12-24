@@ -31,6 +31,8 @@ An engine provides `probe`, `start`, `pause`, `stop`, `dispose` and events. CPU 
 
 **GPU passes are blended on purpose.** Apple GPUs shade only visible pixels, so plain repeated draws are skipped. Each pass mixes with the last one, which forces the work and keeps colours inside the assessed brightness bound.
 
+**The graphics name is information only.** It comes from `RENDERER`, or from `WEBGL_debug_renderer_info` where that says only `WebKit WebGL`. It is cut to 200 characters, and a run keeps at most four. Safari hides the card and Firefox names a group of similar ones. It changes no setting, check or fingerprint.
+
 A memory mismatch is an observation about a browser buffer. It is not a RAM verdict.
 
 ## Presets
@@ -74,7 +76,7 @@ The service worker caches the whole build or nothing, and answers video byte-ran
 
 ## Known limits
 
-- The browser cannot measure hardware utilisation, temperature, fan speed or which GPU is in use.
+- The browser cannot measure hardware utilisation, temperature, fan speed or which GPU is in use beyond the name it gives.
 - Browsers can throttle or suspend a hidden page, so runs need a visible window and an awake computer.
 - Browsers can delete local records. Export anything that matters.
 - Memory load stays far below installed RAM and cannot show physical coverage.

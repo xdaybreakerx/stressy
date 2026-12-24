@@ -26,6 +26,23 @@ void main() {
   float shade = clamp(.20 + .1195 * dome + .0005 * work, .20, .32);
   color = vec4(shade * vec3(.65, .85, 1.), 1.);
 }`;
+const GRAPHICS_NAME_LIMIT = 200;
+/** The browser's own name for the graphics in use: untrusted text, possibly hidden or shortened. */
+export function graphicsName(gl: WebGL2RenderingContext): string {
+  try {
+    let name: unknown = gl.getParameter(gl.RENDERER);
+    // Firefox answers here and warns about the extension, so ask it only for this placeholder.
+    if (name === 'WebKit WebGL') {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (info) name = gl.getParameter(info.UNMASKED_RENDERER_WEBGL) || name;
+    }
+    if (typeof name !== 'string') return '';
+    const clean = name.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+    return clean.length > GRAPHICS_NAME_LIMIT ? `${clean.slice(0, GRAPHICS_NAME_LIMIT)}…` : clean;
+  } catch {
+    return '';
+  }
+}
 function shader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
   const result = gl.createShader(type);
   if (!result) throw new Error('Could not allocate a shader.');
@@ -106,6 +123,7 @@ function release(gl: WebGL2RenderingContext, r: Resources): void {
 }
 export class GpuEngine extends BaseEngine {
   readonly id = 'gpu';
+  graphics?: string;
   private gl: WebGL2RenderingContext | null = null;
   private r?: Resources;
   private config?: EngineConfig;
@@ -150,6 +168,7 @@ export class GpuEngine extends BaseEngine {
       return {
         available: true,
         reason: 'WebGL2 shader, framebuffer and draw/readback verified. GPU selection is advisory.',
+        graphics: graphicsName(gl),
       };
     } catch (error) {
       return { available: false, reason: String(error) };
@@ -162,6 +181,7 @@ export class GpuEngine extends BaseEngine {
     this.dispose();
     this.sessionId = sessionId;
     this.config = config;
+    this.graphics = undefined;
     this.canvas.width = this.canvas.height = config.resolution;
     this.gl = this.canvas.getContext('webgl2', {
       antialias: false,
@@ -172,6 +192,7 @@ export class GpuEngine extends BaseEngine {
     if (config.resolution > this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE))
       throw new Error('Requested render size exceeds GPU capabilities.');
     this.r = resources(this.gl, config.resolution);
+    this.graphics = graphicsName(this.gl);
     this.frames = this.draws = this.confirmations = 0;
     await this.resume();
   }
