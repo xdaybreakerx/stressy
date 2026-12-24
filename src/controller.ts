@@ -27,6 +27,7 @@ import type { PauseReason, GapCause } from './types';
 
 export { isLive };
 const MAX_GAPS = 500;
+const MAX_GRAPHICS_NAMES = 4;
 // Engines report about once a second, so a tick later than this delayed their reports too.
 const LATE_TICK_MS = 1000;
 export interface Clock {
@@ -270,6 +271,7 @@ export class Controller {
           if (failure) return;
           try {
             await engine.start(session.id, settings, session.config.seed);
+            this.recordGraphics(session, engine.graphics);
           } catch (error) {
             if (!failure) {
               // Stop, and Pause during the first start, reject pending starts without a fault.
@@ -299,6 +301,14 @@ export class Controller {
     } finally {
       if (this.startupFailure === fail) this.startupFailure = undefined;
     }
+  }
+  /** A restored context may run on other graphics, so each new name is kept. */
+  private recordGraphics(session: Session, name: string | undefined): void {
+    if (name === undefined || session.graphics?.[session.graphics.length - 1] === name) return;
+    const names = (session.graphics ||= []);
+    if (names.length >= MAX_GRAPHICS_NAMES) return;
+    if (names.length) appendLog(session, this.clock.wall(), 'graphics', 'The browser now names different graphics.');
+    names.push(name);
   }
   private async stopEngines(): Promise<void> {
     const results = await Promise.allSettled(this.activeEngines().map(engine => engine.stop()));

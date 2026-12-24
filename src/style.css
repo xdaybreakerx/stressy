@@ -1186,6 +1186,7 @@
   }
   .capabilities li {
     margin: 6px 0;
+    overflow-wrap: anywhere;
   }
   #recipe-diff {
     font: 12px var(--mono);

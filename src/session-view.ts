@@ -362,5 +362,22 @@ const CHECK_LABELS: Record<string, string> = {
   'storage persistence': 'Persistent storage',
   'single-tab ownership': 'Single tab',
 };
+/** Says when a browser's graphics name is hidden or shortened. It never infers a card from one. */
+export function graphicsLabel(name: string | undefined): string {
+  if (name === undefined) return 'Not recorded';
+  if (!name) return 'The browser gave no name';
+  // Stand-ins: Safari's, Firefox's when resisting fingerprinting or unable to classify, and the WebGL default.
+  if (/^(apple gpu|mozilla|webkit webgl)$|generic renderer/i.test(name))
+    return `Hidden by the browser (it reports only “${name}”)`;
+  // Firefox replaces the model with a representative of a group.
+  if (name.endsWith(', or similar'))
+    return `${name} (shortened by the browser to a group of similar cards; the actual card may differ)`;
+  return name.endsWith('…') ? `${name} (name cut to fit)` : name;
+}
+/** Every graphics name a run recorded. */
+export function runGraphics(s: Session): string {
+  if (s.graphics?.length) return s.graphics.map(graphicsLabel).join('; then ');
+  return s.effectiveEngines.includes('gpu') ? graphicsLabel(undefined) : 'Not recorded (no GPU workload)';
+}
 /** Pre-flight keys are kept in exported records; only the screen wording differs. */
 export const checkLabel = (check: string): string => CHECK_LABELS[check] || check;
