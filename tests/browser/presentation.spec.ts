@@ -41,13 +41,22 @@ test('neutral presentation covers progressing GPU and four media streams through
   if (initial.effectiveEngines.includes('media')) {
     await expect(page.locator('#media-container video')).toHaveCount(4);
     await expect.poll(async () => (await report(page)).engines.media.counters.playbackAdvances || 0).toBeGreaterThan(1);
+    // That counter covers all four streams together, so one may not have started yet.
+    await expect
+      .poll(() =>
+        page
+          .locator('#media-container video')
+          .evaluateAll(videos =>
+            Math.min(...videos.map(video => (video as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames)),
+          ),
+      )
+      .toBeGreaterThan(0);
     const streams = await page.locator('#media-container video').evaluateAll(videos =>
       videos.map(node => {
         const video = node as HTMLVideoElement;
         const style = getComputedStyle(video);
         return {
           paused: video.paused,
-          decoded: video.getVideoPlaybackQuality().totalVideoFrames,
           popout: video.disablePictureInPicture,
           tabIndex: video.tabIndex,
           display: style.display,
@@ -58,7 +67,6 @@ test('neutral presentation covers progressing GPU and four media streams through
     );
     for (const stream of streams) {
       expect(stream.paused).toBe(false);
-      expect(stream.decoded).toBeGreaterThan(0);
       expect(stream.popout).toBe(true);
       expect(stream.tabIndex).toBe(-1);
       expect(stream.display).not.toBe('none');
