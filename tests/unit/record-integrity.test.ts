@@ -26,6 +26,7 @@ class FakeEngine implements Engine {
   live = false;
   starts = 0;
   rate = 1;
+  graphics?: string;
   onStart?: () => Promise<void> | void;
   onStop?: () => Promise<void> | void;
   constructor(readonly id: EngineId) {}
@@ -144,6 +145,25 @@ describe('record integrity', () => {
   };
   const anomalies = (type: string) => session().anomalies!.filter(a => a.type === type);
   const logs = (kind: string) => session().logs.filter(l => l.kind === kind);
+
+  describe('graphics name', () => {
+    it('records the name from the running context, and a different one after Resume', async () => {
+      engine('gpu').graphics = 'Card A';
+      const probed = capabilities();
+      probed.gpu.graphics = 'Probe card';
+      await controller.start(config('gpu', HOUR), probed);
+      expect(session().graphics).toEqual(['Card A']);
+      for (const name of ['Card A', 'Card B']) {
+        controller.pause();
+        engine('gpu').graphics = name;
+        await controller.resume();
+      }
+      expect(status()).toBe('running');
+      expect(session().graphics).toEqual(['Card A', 'Card B']);
+      expect(logs('graphics')).toHaveLength(1);
+      expect(store.saved!.graphics).toEqual(['Card A', 'Card B']);
+    });
+  });
 
   describe('storage failure', () => {
     it('retries every ten seconds, logs the outage once and keeps earlier evidence', async () => {

@@ -7,6 +7,7 @@ import {
   formatDuration,
   localStamp,
   recordedAnomalies,
+  runGraphics,
   signedChange,
   slowdownNote,
 } from './session-view';
@@ -153,6 +154,7 @@ export function reportText(s: Session): string {
     s.simulation ? 'STRESSY SIMULATED RUN REPORT — NO PHYSICAL EVIDENCE' : 'STRESSY RUN REPORT',
     `Job reference: ${s.jobRef || 'Not supplied'}`,
     'Machine / OS: unknown (record externally; browser identity is unreliable)',
+    `Graphics (as named by the browser): ${runGraphics(s)}`,
     `Protocol: ${s.config.profile}, ${s.config.intensity}, ${formatDuration(s.config.durationMs)} planned`,
     `Seed ${s.config.seed}; hash ${s.fingerprint?.configHash || 'Legacy'}; app ${s.appVersion}, build ${s.buildId}; serving mode ${servingModeLabel(s.environment?.servingMode)}`,
     `Resolved: ${settings.workers} workers, ${settings.dutyCycle * 100}% duty, ${settings.resolution}px, ${settings.complexity} iterations, ${settings.passes} passes`,

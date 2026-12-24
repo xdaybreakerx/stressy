@@ -7,7 +7,9 @@ import {
   recipeChanges,
   formatDuration,
   formatTime,
+  graphicsLabel,
   localStamp,
+  logWindowText,
   signedChange,
   slowdownNote,
   timeLabel,
@@ -192,6 +194,19 @@ describe('time formats', () => {
     expect(timeLabel(sameDay, s, nextDay)).not.toBe(new Date(sameDay).toLocaleTimeString());
     expect(timeLabel(sameDay, s, nextDay).endsWith(new Date(sameDay).toLocaleTimeString())).toBe(true);
   });
+  it('builds a local log window with matching macOS, Windows and Linux commands', () => {
+    const t = new Date(2026, 11, 24, 9, 5, 0).getTime();
+    const lines = logWindowText(t).split('\n');
+    expect(lines).toEqual([
+      '2026-12-24 09:02:00 to 2026-12-24 09:08:00 (local time)',
+      'macOS (Terminal):',
+      "log show --start '2026-12-24 09:02:00' --end '2026-12-24 09:08:00'",
+      'Windows (PowerShell):',
+      "Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=[datetime]'2026-12-24 09:02:00'; EndTime=[datetime]'2026-12-24 09:08:00'}",
+      'Linux (terminal):',
+      "journalctl --since '2026-12-24 09:02:00' --until '2026-12-24 09:08:00'",
+    ]);
+  });
 });
 
 describe('configuration wording', () => {
@@ -221,5 +236,34 @@ describe('configuration wording', () => {
     expect(recipeChanges(config(), config())).toEqual([]);
     expect(errorText(new Error('Nope'))).toBe('Nope');
     expect(errorText('Error: Nope')).toBe('Nope');
+  });
+});
+
+describe('graphics name', () => {
+  const line = (patch: Partial<Session>) =>
+    reportText(session({ effectiveEngines: ['gpu'], ...patch }))
+      .split('\n')
+      .find(l => l.startsWith('Graphics'));
+  const prefix = 'Graphics (as named by the browser): ';
+
+  it('reports a full name as given', () => {
+    const name = 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 Direct3D11 vs_5_0 ps_5_0, D3D11)';
+    expect(line({ graphics: [name] })).toBe(prefix + name);
+  });
+  it.each(['Apple GPU', 'Mozilla', 'WebKit WebGL', 'Generic Renderer, or similar'])('says %s hides the card', name =>
+    expect(graphicsLabel(name)).toBe(`Hidden by the browser (it reports only “${name}”)`),
+  );
+  it('says a grouped name is shortened', () => {
+    expect(graphicsLabel('NVIDIA GeForce GTX 980, or similar')).toBe(
+      'NVIDIA GeForce GTX 980, or similar (shortened by the browser to a group of similar cards; the actual card may differ)',
+    );
+  });
+  it('keeps every name a run recorded', () => {
+    expect(line({ graphics: ['Card A', ''] })).toBe(`${prefix}Card A; then The browser gave no name`);
+  });
+  it('says when an older record or a run without the GPU has no name', () => {
+    expect(line({})).toBe(`${prefix}Not recorded`);
+    expect(line({ schemaVersion: 1 })).toBe(`${prefix}Not recorded`);
+    expect(line({ effectiveEngines: ['cpu'] })).toBe(`${prefix}Not recorded (no GPU workload)`);
   });
 });
