@@ -1343,7 +1343,7 @@ async function application(): Promise<void> {
   });
   applyPreset();
   render();
-  text('version', `${__APP_VERSION__} · research preview`);
+  text('version', `v${__APP_VERSION__}`);
   setInterval(() => {
     if (!document.hidden) render();
   }, 1000);
