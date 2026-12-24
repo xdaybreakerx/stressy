@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Local, installation-free browser workloads for reproducing system instability." />
+    <meta name="referrer" content="no-referrer" />
+    <title>Stressy · Local workload testing</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell" data-view="setup">
+      <header class="header">
+        <a class="brand" href="./" aria-label="Stressy home"><span class="brand-icon">s</span>stressy<span class="beta">PREVIEW</span></a>
+        <button id="sessions-open" class="small">Sessions</button><a id="display-open" class="small display-link" href="./display.html">Display inspection</a><span id="header-fingerprint" class="config-chip" hidden></span>
+        <div class="header-tools"><span class="local">Local only</span><button id="theme" class="appearance-toggle" type="button" role="switch" aria-label="Dark appearance" aria-checked="false"></button></div>
+      </header>
+      <main>
+        <h1 id="view-title" class="sr-only" hidden></h1>
+        <div class="state-band" data-state="info">
+          <div class="state-main">
+            <span id="session-status" role="status" aria-live="polite" tabindex="-1">Checking capabilities</span>
+            <div id="heartbeat" class="heartbeat" hidden><span id="phase"></span><span id="checkpoint-age"></span><time id="local-clock"></time></div>
+          </div>
+          <div class="hero">
+            <div class="readout readout-active"><span class="eyebrow">Active</span><strong id="active-time">00:00:00</strong></div>
+            <div class="readout"><span id="remaining-label" class="eyebrow">Remaining</span><strong id="remaining-time">00:15:00</strong></div>
+            <div class="readout"><span class="eyebrow">Wall · gaps</span><button id="gaps-open" class="readout-button"><span id="wall-time"></span></button></div>
+            <div class="readout"><span class="eyebrow">Progress</span><strong id="progress-percent">0%</strong></div>
+          </div>
+          <progress id="progress" max="1" value="0" aria-label="Observed active duration"></progress>
+        </div>
+        <p id="simulation-notice" class="warning-line" hidden></p><p id="error" class="error" role="alert" hidden></p><p id="critical-status" class="sr-only" role="alert" hidden></p>
+        <div id="pause-banner" class="pause-banner" hidden><span id="pause-reason"></span><button id="banner-resume" class="small">▶ Resume</button></div>
+        <section id="setup-view" class="setup-view" aria-labelledby="setup-title">
+          <div class="setup-form">
+            <div class="setup-heading"><h1 id="setup-title">Configure a standard run</h1><button data-help="limits" class="small">ⓘ Limits</button></div>
+            <fieldset id="configuration">
+              <div class="field profile-field"><label for="profile">Workload profile</label><select id="profile" aria-describedby="profile-description"><option value="combined">Combined stress</option><option value="compute">CPU + GPU stress</option><option value="dynamic">Dynamic stress</option><option value="cpu">CPU stress</option><option value="gpu">GPU stress</option><option value="memory">Memory stress</option><option value="media">Media stress</option><option value="endurance">Endurance</option></select><p id="profile-description" class="help"></p></div>
+              <div class="field intensity-field"><label for="intensity" id="intensity-label">Intensity</label><select class="sr-only" tabindex="-1" aria-hidden="true" id="intensity"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="extra-high">Extra high</option></select><div id="intensity-segments" class="segments" role="group" aria-labelledby="intensity-label"></div><p id="extra-high-warning" class="warning-line" hidden>△ Strongest preset. Try a short run first.</p></div>
+              <div class="field duration-field"><label for="duration" id="duration-label">Active duration</label><select class="sr-only" tabindex="-1" aria-hidden="true" id="duration"><option value="900">15 minutes</option><option value="1800">30 minutes</option><option value="3600">1 hour</option><option value="7200">2 hours</option><option value="14400">4 hours</option><option value="28800">8 hours</option><option value="43200">12 hours</option><option value="86400">24 hours</option><option value="custom">Custom</option></select><div id="duration-chips" class="segments duration-chips" role="group" aria-labelledby="duration-label"></div><div id="custom-duration" hidden><label for="seconds">Custom duration (seconds)</label><input id="seconds" type="number" min="1" max="86400" step="1" value="60" /></div></div>
+              <div class="field job-field"><label for="job-ref">Job reference</label><input id="job-ref" type="text" maxlength="120" placeholder="Optional" aria-describedby="job-guidance" /><span id="job-guidance" class="range-hint">Avoid customer identifiers.</span></div>
+              <div class="field"><span class="field-name">Recipe</span><div class="recipe-actions"><button id="import-recipe" type="button">Import…</button><button id="save-recipe" type="button">Save</button><button id="advanced-open" type="button">Advanced…</button></div></div>
+            </fieldset>
+          </div>
+          <aside class="setup-side" aria-label="Resolved parameters and pre-flight">
+            <div class="panel-head"><span>Resolved parameters</span><span id="preset-difference" class="panel-flag" hidden>Edited</span></div>
+            <div id="resolved-summary" class="kv"></div>
+            <div class="panel-head"><span>Pre-flight</span><button id="readiness-open" class="small">Details</button></div>
+            <p id="preflight-status" class="preflight-status">Checking…</p>
+            <ul id="preflight-list" class="preflight-list"></ul>
+            <div class="setup-side-foot"><button id="unattended-open" class="small">Unattended checklist</button><p id="storage-warning" class="warning-line" hidden>Local checkpointing unavailable. Export before leaving.</p></div>
+          </aside>
+          <span id="offline-status" class="sr-only" role="status">Checking offline availability…</span>
+        </section>
+        <section id="session-view" class="session-view" aria-label="Session evidence" hidden>
+          <div id="recovered-banner" class="recovered-banner" hidden><strong>Session ended unexpectedly.</strong><span id="recovered-summary"></span><button id="recovery-open" class="small">What we know</button></div>
+          <div id="review-summary" class="review-summary" hidden></div>
+          <div class="evidence-layout">
+            <section class="timeline-panel" aria-label="Engine channels">
+              <div class="timeline-heading channel-row"><span>Ch</span><span>State</span><span class="num" id="rate-heading">Rate</span><span class="num" id="delta-heading">Δ base</span><span class="num">Total</span><span class="trace-heading"><span>Trace · dashed = baseline</span><span id="timeline-range"></span><button id="timeline-reset" class="small" hidden>Reset zoom</button></span></div>
+              <div id="engine-cards" class="engine-grid"></div>
+              <div class="sr-only"><table id="timeline-summary"><caption>Observed engine rates; browser work, not native utilisation</caption><tbody></tbody></table></div>
+            </section>
+            <aside class="side-panel" aria-label="Events and notes">
+              <div id="run-bottom" class="run-bottom">
+                <section class="anomaly-feed"><div class="panel-head"><h2>Events · latest 5</h2><span class="panel-actions"><button id="full-log-open" class="small">Log &amp; notes</button><button id="previews-toggle" class="small" aria-expanded="false">Previews: off</button></span></div><ol id="anomaly-list" class="anomaly-list"></ol></section>
+                <section class="preview-dock" aria-label="Optional live previews"><div class="dock-heading"><button id="gpu-view" class="small" aria-expanded="false" aria-controls="gpu-presentation">Show GPU preview</button><button id="media-view" class="small" aria-expanded="false" aria-controls="media-presentation">Show video preview</button></div><div class="preview-grid"><div id="gpu-presentation" class="workload-presentation"><div class="workload-surfaces" aria-hidden="true" inert><canvas id="gpu-canvas" width="512" height="512"></canvas></div><div id="gpu-cover" class="workload-cover" aria-hidden="true"></div></div><div id="media-presentation" class="workload-presentation"><div class="workload-surfaces" aria-hidden="true" inert><div id="media-container" class="media-grid"></div></div><div id="media-cover" class="workload-cover" aria-hidden="true"></div></div></div></section>
+              </div>
+              <section id="review-anomalies" class="review-anomalies" hidden><div class="panel-head"><h2>Anomalies</h2></div><div class="filter-row"><label class="sr-only" for="severity-filter">Severity</label><select id="severity-filter"><option value="all">All severities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></select><label class="sr-only" for="engine-filter">Engine</label><select id="engine-filter"><option value="all">All engines</option><option value="cpu">CPU</option><option value="gpu">GPU</option><option value="memory">Memory</option><option value="media">Media</option></select></div><ol id="review-anomaly-list" class="anomaly-list"></ol><div id="anomaly-detail" class="anomaly-detail"></div></section>
+              <div id="review-observation" class="review-observation" hidden><div class="observation-row"><label for="observation">Technician observation</label><select id="observation"><option value="">Not recorded</option><option value="reproduced">Reproduced</option><option value="not_reproduced">Not reproduced</option><option value="inconclusive">Inconclusive</option></select><button id="review-log-open" class="small">Full log</button></div><div id="review-notes-home"></div></div>
+            </aside>
+          </div>
+        </section>
+      </main>
+      <div class="footer-meta"><span id="wake-status"></span><span>No diagnostic verdicts · <span id="version"></span></span></div>
+      <footer class="action-bar"><div class="action-buttons"><p id="start-reason" class="start-reason" role="status" hidden></p><button id="start" class="primary" disabled>Start session</button><button id="pause" class="primary" hidden>⏸ Pause</button><button id="stop" class="stop" hidden>■ Stop</button><button id="mark" hidden>⚑ Mark moment</button><button id="run-advanced" class="small" hidden>Advanced (read-only)</button><button id="new-session" hidden>New session</button><button id="same-recipe" hidden>Start new run with same recipe</button><button id="export" hidden>Export JSON</button><button id="export-report" hidden>Export report</button><button id="print-session" hidden>Print report</button><button id="copy-log-window" hidden>Copy log window</button></div></footer>
+    </div>
+    <dialog id="advanced-dialog" class="drawer" aria-labelledby="advanced-title"><div class="dialog-heading"><h2 id="advanced-title">Advanced controls</h2><button data-close class="small">Close</button></div><fieldset id="advanced-configuration"><div class="advanced">
+                <div class="form-row"><div><label for="workers">CPU workers</label><input id="workers" type="number" min="1" max="32" step="1" /></div><div><label for="duty">CPU duty cycle (%)</label><input id="duty" type="number" min="10" max="100" step="1" /></div></div>
+                <div class="form-row"><div><label for="resolution">Render size (px)</label><input id="resolution" type="number" min="128" max="2048" step="1" /></div><div><label for="complexity">Shader iterations</label><input id="complexity" type="number" min="1" max="128" step="1" /></div></div>
+                <div class="form-row"><div><label for="passes">GPU passes/frame</label><input id="passes" type="number" min="1" max="4" step="1" /></div><div><label for="memory">Memory target (MiB)</label><input id="memory" type="number" min="16" max="256" step="4" /></div></div>
+                <div class="form-row"><div><label for="pattern">Memory access</label><select id="pattern"><option value="sequential">Sequential</option><option value="random">Seeded permutation</option></select></div><div><label for="streams">Video streams</label><input id="streams" type="number" min="1" max="4" step="1" /></div></div>
+                <label class="check"><input id="churn" type="checkbox" /> Cycle memory allocations</label>
+                <label for="seed">Workload seed</label><input id="seed" type="number" min="1" max="4294967295" value="20261008" step="1" />
+              </div></fieldset><p id="advanced-reason" class="warning-line" hidden></p><div class="dialog-actions"><button id="reset-preset">Reset to preset</button></div></dialog>
+    <dialog id="readiness-dialog" aria-labelledby="readiness-title"><div class="dialog-heading"><h2 id="readiness-title">Pre-flight details</h2><button data-close class="small">Close</button></div><ul id="capabilities" class="capabilities"></ul><p id="offline-detail" class="help"></p></dialog>
+    <dialog id="unattended-dialog" aria-labelledby="unattended-title"><div class="dialog-heading"><h2 id="unattended-title">Unattended checklist</h2><button data-close class="small">Close</button></div><p>Keep Safari visible and frontmost, leave the lid open, use AC power and prevent system sleep. These optional acknowledgements record preparation; they do not guarantee uninterrupted execution.</p><label class="check"><input id="ack-visible" type="checkbox" /> Visible page and open lid checked</label><label class="check"><input id="ack-power" type="checkbox" /> AC power connected</label><label class="check"><input id="ack-sleep" type="checkbox" /> Sleep prevention configured</label><p class="help">Optional Terminal command: <code>caffeinate -dims</code>. Keep Terminal open; Control-C stops it. It cannot prevent lid closure, forced sleep or browser suspension. No administrator access needed.</p><button id="copy-helper">Copy caffeinate command</button></dialog>
+    <dialog id="full-log-dialog" class="drawer" aria-labelledby="log-title"><div class="dialog-heading"><h2 id="log-title">Session log & notes</h2><button data-close class="small">Close</button></div><div id="log-anomaly-detail" class="anomaly-detail"></div><p id="checkpoint-status" class="help"></p><div id="run-notes-home"><div id="notes-field"><label for="notes">Technician notes</label><textarea id="notes" maxlength="4000" rows="2" aria-describedby="notes-guidance"></textarea><span id="notes-guidance" class="range-hint">Avoid customer identifiers.</span></div></div><ol id="events" class="events" aria-label="Session events"></ol></dialog>
+    <dialog id="sessions-dialog" class="drawer" aria-labelledby="sessions-title"><div class="dialog-heading"><h2 id="sessions-title">Local sessions</h2><button data-close class="small">Close</button></div><ol id="session-list" class="session-list"></ol><p id="storage-estimate" class="help"></p><p class="help">Newest 20 plus annotated older sessions; at most 100 total. Export important records. Browser storage can be evicted.</p><button id="delete-all" class="stop">Delete all local data</button></dialog>
+    <dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-heading"><h2 id="help-title">About this control</h2><button data-close class="small">Close</button></div><p id="help-content"></p></dialog>
+    <dialog id="gaps-dialog" aria-labelledby="gaps-title"><div class="dialog-heading"><h2 id="gaps-title">Recorded gaps</h2><button data-close class="small">Close</button></div><ol id="gap-list" class="events"></ol></dialog>
+    <dialog id="recovery-dialog" aria-labelledby="recovery-title"><div class="dialog-heading"><h2 id="recovery-title">What we know</h2><button data-close class="small">Close</button></div><ul id="recovery-list"></ul></dialog>
+    <dialog id="mark-dialog" aria-labelledby="mark-title"><div class="dialog-heading"><h2 id="mark-title">Mark this moment</h2><button data-close class="small">Close</button></div><label for="mark-note">Optional note</label><input id="mark-note" type="text" maxlength="500" aria-describedby="mark-guidance" /><span id="mark-guidance" class="range-hint">Avoid customer identifiers.</span><button id="save-mark" class="primary">Save mark</button></dialog>
+    <dialog id="recipe-dialog" aria-labelledby="recipe-title"><div class="dialog-heading"><h2 id="recipe-title">Review recipe changes</h2><button data-close class="small">Cancel</button></div><pre id="recipe-diff"></pre><button id="apply-recipe" class="primary">Apply recipe</button></dialog>
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title"><div class="dialog-heading"><h2 id="confirm-title">Confirm action</h2></div><p id="confirm-message"></p><div class="dialog-actions"><button id="confirm-cancel" data-close autofocus>Cancel</button><button id="confirm-action" class="stop">Confirm</button></div></dialog>
+    <input id="recipe-file" class="sr-only" type="file" accept="application/json,.json" tabindex="-1" aria-hidden="true" />
+    <link id="state-favicon" rel="icon" type="image/png" />
+    <article id="print-report" aria-label="Printable session report"><pre></pre></article>
+    <noscript>This application requires JavaScript to run local workloads.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

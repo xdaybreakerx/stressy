@@ -1,0 +1,10 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24.21.0"
+
+# Keep page links as built; Netlify otherwise rewrites display.html to /display.
+[build.processing.html]
+  pretty_urls = false

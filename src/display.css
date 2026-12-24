@@ -1,0 +1,192 @@
+.display-body {
+  height: auto;
+}
+.display-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--canvas);
+  color: var(--ink);
+}
+.display-main {
+  flex: 1;
+  padding: 20px;
+  gap: 12px;
+}
+.display-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.display-heading p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.display-heading button {
+  flex-shrink: 0;
+}
+.display-guidance {
+  max-width: 80ch;
+}
+.display-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.display-picker {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+}
+.display-picker label {
+  margin-top: 0;
+}
+.display-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.display-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.display-surface {
+  flex: 1;
+  min-height: 240px;
+  position: relative;
+  background: #808080;
+  border: 1px solid var(--line);
+}
+.display-surface[data-covered='false'][data-pattern='white'] {
+  background: #fff;
+}
+.display-surface[data-covered='false'][data-pattern='black'] {
+  background: #000;
+}
+.display-surface[data-covered='false'][data-pattern='red'] {
+  background: #f00;
+}
+.display-surface[data-covered='false'][data-pattern='green'] {
+  background: #0f0;
+}
+.display-surface[data-covered='false'][data-pattern='blue'] {
+  background: #00f;
+}
+.display-surface[data-covered='false'][data-pattern='checkerboard'] {
+  background-color: #fff;
+  background-image: linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%),
+    linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%);
+  background-size: 128px 128px;
+  background-position:
+    0 0,
+    64px 64px;
+}
+.display-surface[data-covered='false'][data-pattern='horizontal'] {
+  background: repeating-linear-gradient(to bottom, #000 0, #000 2px, #fff 2px, #fff 32px);
+}
+.display-surface[data-covered='false'][data-pattern='vertical'] {
+  background: repeating-linear-gradient(to right, #000 0, #000 2px, #fff 2px, #fff 32px);
+}
+#display-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 20px;
+  text-align: center;
+  color: #fff;
+  background: #172c37;
+}
+.display-status {
+  min-height: 1.5em;
+}
+.display-footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.display-footer p + p {
+  margin-top: 4px;
+}
+.display-page:fullscreen {
+  height: 100%;
+  overflow: auto;
+}
+.display-page:-webkit-full-screen {
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+}
+.display-fullscreen-footer {
+  display: none;
+}
+.display-page[data-fullscreen='true'] {
+  position: relative;
+}
+.display-page[data-fullscreen='true'] .display-surface {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  border: 0;
+}
+.display-page[data-fullscreen='true'] .display-main {
+  padding: 0;
+}
+.display-page[data-fullscreen='true'] .header,
+.display-page[data-fullscreen='true'] .display-main > :not(.display-surface),
+.display-page[data-fullscreen='true'] .display-footer {
+  display: none;
+}
+.display-page[data-fullscreen='true'] .display-fullscreen-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.display-fullscreen-footer span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.display-fullscreen-footer button {
+  flex-shrink: 0;
+  padding: 6px 10px;
+}
+@media (min-height: 700px) and (min-width: 800px) {
+  .display-page {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .display-main {
+    min-height: 0;
+  }
+}
+@media (max-width: 600px) {
+  .display-main,
+  .display-footer {
+    padding: 12px;
+  }
+  .display-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .display-caption {
+    align-items: flex-start;
+  }
+}

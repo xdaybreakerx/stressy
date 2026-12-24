@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Local, manually controlled display inspection patterns." />
+    <meta name="referrer" content="no-referrer" />
+    <title>Display inspection · Stressy</title>
+  </head>
+  <body class="display-body">
+    <div id="display-page" class="display-page">
+      <header class="header">
+        <a id="display-exit" class="brand" href="./" aria-label="Stressy home"><span class="brand-icon">s</span>stressy<span class="beta">PREVIEW</span></a>
+        <button id="sessions-open" class="small">Sessions</button><a id="display-open" class="small display-link" href="./display.html" aria-current="page">Display inspection</a><span id="header-fingerprint" class="config-chip" hidden></span>
+        <div class="header-tools"><span class="local">Local only</span><button id="theme" class="appearance-toggle" type="button" role="switch" aria-label="Dark appearance" aria-checked="false"></button></div>
+      </header>
+      <main class="display-main">
+        <div class="display-heading"><div><h1>Display inspection</h1><p>Look for visible discolouration, uneven areas or line defects.</p></div><button id="display-fullscreen" type="button" disabled>Full screen</button></div>
+        <p class="display-guidance">White, RGB fills and contrast patterns can be bright or uncomfortable. Adjust the display brightness before showing a pattern. Changes are manual and limited to one per second; rapid selections keep the current pattern visible until the next change.</p>
+        <div class="display-controls">
+          <div class="display-picker"><label for="display-pattern">Pattern</label><select id="display-pattern" aria-describedby="display-description"></select></div>
+          <div class="display-navigation" role="group" aria-label="Pattern controls"><button id="display-previous" type="button">← Previous</button><button id="display-next" type="button">Next →</button><button id="display-toggle" class="primary" type="button" aria-controls="display-surface" aria-expanded="false">Show pattern</button></div>
+        </div>
+        <div class="display-caption"><h2 id="display-description">Mid gray · RGB 128, 128, 128</h2><span id="display-position">1 / 9</span></div>
+        <div id="display-surface" class="display-surface" role="img" aria-label="Pattern covered" data-pattern="gray" data-covered="true"><p id="display-cover">Pattern covered. Choose a pattern, then Show.</p></div>
+        <p id="display-status" class="display-status" role="status">Pattern covered.</p>
+        <p id="display-fullscreen-error" class="error" role="alert" hidden></p>
+      </main>
+      <div class="display-fullscreen-footer" role="group" aria-label="Full screen pattern controls"><span id="display-fullscreen-pattern" role="status">Covered</span><button id="display-fullscreen-next" type="button">Next →</button><button id="display-fullscreen-exit" type="button" aria-label="Exit full screen">Exit</button></div>
+      <footer class="display-footer"><p>Manual changes only · Arrow keys: previous / next · Escape: hide pattern / leave full screen</p><p>Visual inspection aid; no automatic detection, colour calibration or hardware verdict. Patterns use CSS pixels and follow browser zoom.</p><p id="display-offline" role="status">Checking offline availability…</p><span id="display-version"></span></footer>
+    </div>
+    <noscript>This page requires JavaScript to select and show local patterns.</noscript>
+    <script type="module" src="/src/display.ts"></script>
+  </body>
+</html>
