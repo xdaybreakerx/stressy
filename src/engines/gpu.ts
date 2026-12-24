@@ -220,7 +220,8 @@ export class GpuEngine extends BaseEngine {
     cancelAnimationFrame(this.frame);
   }
   async resume(): Promise<void> {
-    if (!this.gl || !this.config || this.gl.isContextLost()) throw new Error('GPU context has not restored.');
+    if (!this.gl || !this.r || !this.config || this.gl.isContextLost())
+      throw new Error('GPU context has not restored.');
     this.running = true;
     this.lastReport = performance.now();
     this.frame = requestAnimationFrame(this.tick);
