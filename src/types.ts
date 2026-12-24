@@ -17,7 +17,7 @@ export interface EngineConfig {
 }
 export interface RunConfig {
   profile: ProfileId;
-  presetVersion: 1 | 2 | 3;
+  presetVersion: 1 | 2 | 3 | 4;
   durationMs: number;
   intensity: Intensity;
   seed: number;

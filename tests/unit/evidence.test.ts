@@ -205,6 +205,28 @@ describe('recipes and fingerprints', () => {
     const bad = { ...config, settings: { ...config.settings, memoryMiB: 1024 } };
     await expect(parseRecipe(JSON.stringify(recipe(bad, '0.1.0')))).rejects.toThrow('Memory');
   });
+  it('opens recipes from preset versions 1 to 3 and keeps their recorded settings', async () => {
+    const legacyConfigs: RunConfig[] = [
+      { ...config, presetVersion: 1, intensity: 'high', settings: preset('high', 8) },
+      {
+        ...config,
+        presetVersion: 2,
+        intensity: 'extra-high',
+        settings: { ...preset('extra-high', 8), workers: 8 },
+      },
+      {
+        ...config,
+        presetVersion: 3,
+        intensity: 'extra-high',
+        settings: { ...preset('extra-high', 16), workers: 16 },
+      },
+    ];
+    for (const legacy of legacyConfigs) {
+      const parsed = await parseRecipe(JSON.stringify(recipe(legacy, '0.2.0')));
+      expect(parsed.config).toEqual(legacy);
+      expect(parsed.fingerprint.resolved).toEqual(legacy.settings);
+    }
+  });
 });
 
 describe('bounded reports', () => {
@@ -264,6 +286,38 @@ describe('bounded reports', () => {
     expect(report.length).toBeLessThan(3000);
     expect(s.notes).toHaveLength(4000);
   });
+  it.each([
+    [1, 'high', 8],
+    [2, 'extra-high', 8],
+    [3, 'extra-high', 16],
+  ] as const)(
+    'reports preset version %i sessions with their recorded worker count',
+    (presetVersion, intensity, workers) => {
+      const legacyConfig: RunConfig = {
+        ...config,
+        presetVersion,
+        intensity,
+        settings: { ...preset(intensity, 8), workers },
+      };
+      const s = {
+        ...session(),
+        config: legacyConfig,
+        appVersion: '0.2.0',
+        buildId: 'legacy-build',
+        wallDurationMs: 2000,
+        gaps: [],
+        environment: {
+          userAgent: 'unknown',
+          logicalProcessorHint: 8,
+          os: 'unknown',
+          architecture: 'unknown',
+        },
+      } as Session;
+      const text = reportText(s);
+      expect(text).toContain(`Protocol: cpu, ${intensity},`);
+      expect(text).toContain(`Resolved: ${workers} workers,`);
+    },
+  );
 });
 
 describe('phase and recovery comparisons', () => {
