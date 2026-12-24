@@ -131,8 +131,12 @@ test('GPU context loss is recorded and restoration requires explicit resume', as
     )
     .toBe(false);
   await expect(page.locator('#session-status')).toContainText('PAUSED');
+  const confirmed = (await report(page)).engines.gpu.counters.confirmedFences;
   await closeAdvanced(page);
   await page.locator('#start').click();
+  // The first completion check comes a second after resuming and also reads WebGL's
+  // error flag, so wait for new confirmed work rather than a brief RUNNING status.
+  await expect.poll(async () => (await report(page)).engines.gpu.counters.confirmedFences).toBeGreaterThan(confirmed);
   await expect(page.locator('#session-status')).toContainText('RUNNING');
   await stop(page);
 });

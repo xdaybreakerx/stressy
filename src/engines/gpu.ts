@@ -119,6 +119,10 @@ export class GpuEngine extends BaseEngine {
     super();
     canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault();
+      // The browser has already discarded these. Deleting them once the context is
+      // restored raises a WebGL error, which would end the resumed run as a failure.
+      this.fence = null;
+      this.r = undefined;
       if (this.sessionId) {
         this.pause();
         this.error('GPU context lost. Restoration does not establish a hardware fault; explicit resume is required.');
