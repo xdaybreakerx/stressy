@@ -1,6 +1,6 @@
 // Shared browser-test steps. Prefer these to inline copies so a UI change is
 // fixed in one place, and prefer waiting on observable state to fixed sleeps.
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { EngineId, Session } from '../../src/types';
 
 /** Seconds for a run the test stops itself. A shorter run can finish first on a slow machine. */
@@ -25,7 +25,7 @@ export async function advanced(page: Page): Promise<void> {
 }
 
 export async function closeAdvanced(page: Page): Promise<void> {
-  if (await page.locator('#advanced-dialog').isVisible()) await page.locator('#advanced-dialog [data-close]').click();
+  await page.locator('#advanced-dialog [data-close]').click();
 }
 
 export async function start(page: Page, status = 'RUNNING'): Promise<void> {
@@ -68,9 +68,9 @@ export async function stop(page: Page): Promise<number> {
   return elapsed();
 }
 
-export async function downloadText(page: Page, id = 'export'): Promise<string> {
+export async function downloadText(page: Page, control: string | Locator = 'export'): Promise<string> {
   const pending = page.waitForEvent('download');
-  await page.locator(`#${id}`).click();
+  await (typeof control === 'string' ? page.locator(`#${control}`) : control).click();
   const stream = await (await pending).createReadStream();
   const chunks = [];
   for await (const chunk of stream!) chunks.push(chunk);

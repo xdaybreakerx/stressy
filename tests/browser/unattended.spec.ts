@@ -2,7 +2,16 @@ import { setAppearance } from './appearance';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { Session } from '../../src/types';
-import { completedRecord, configure, ready, report, seed, storedSession } from './helpers';
+import {
+  completedRecord,
+  configure,
+  downloadText,
+  ready,
+  report,
+  seed,
+  storedSession,
+  waitForCounter,
+} from './helpers';
 // Starts a short low-intensity CPU run without waiting for a particular state.
 async function launch(page: Page, seconds = 3) {
   await configure(page, 'cpu', seconds);
@@ -27,12 +36,7 @@ test('recipes require review before applying and carry no private metadata', asy
   await ready(page);
   await page.locator('#job-ref').fill('Internal job 12');
   await page.locator('[data-intensity=extra-high]').click();
-  const pending = page.waitForEvent('download');
-  await page.locator('#save-recipe').click();
-  const stream = await (await pending).createReadStream(),
-    chunks = [];
-  for await (const chunk of stream!) chunks.push(chunk);
-  const raw = Buffer.concat(chunks);
+  const raw = Buffer.from(await downloadText(page, 'save-recipe'));
   expect(raw.toString()).not.toMatch(/jobRef|notes|observation/);
   await page.locator('[data-intensity=medium]').click();
   await page.locator('#recipe-file').setInputFiles({ name: 'recipe.json', mimeType: 'application/json', buffer: raw });
@@ -153,7 +157,6 @@ test('older records retain their recorded build and unknown serving mode under a
   await p.goto('/build.json');
   const older = {
     ...base,
-    id: base.id,
     buildId: 'older-source-build',
     environment: { ...base.environment, userAgent: 'Unreliable browser identity' },
   };
@@ -166,22 +169,12 @@ test('older records retain their recorded build and unknown serving mode under a
   const exported = await report(p);
   expect(exported.environment).toEqual(originalEnvironment);
   expect(exported.buildId).toBe('older-source-build');
-  const pending = p.waitForEvent('download');
-  await p.locator('#export-report').click();
-  const stream = await (await pending).createReadStream(),
-    chunks = [];
-  for await (const chunk of stream!) chunks.push(chunk);
-  expect(Buffer.concat(chunks).toString()).toContain('build older-source-build; serving mode Unknown');
+  expect(await downloadText(p, 'export-report')).toContain('build older-source-build; serving mode Unknown');
   await p.reload();
   await expect(p.locator('#review-summary')).toContainText('Recorded build older-source-build · Serving mode: Unknown');
   await p.locator('#sessions-open').click();
   const row = p.locator('#session-list li').filter({ hasText: 'CPU' });
-  const historyPending = p.waitForEvent('download');
-  await row.getByRole('button', { name: 'Export JSON', exact: true }).click();
-  const historyStream = await (await historyPending).createReadStream(),
-    historyChunks = [];
-  for await (const chunk of historyStream!) historyChunks.push(chunk);
-  const fromHistory = JSON.parse(Buffer.concat(historyChunks).toString());
+  const fromHistory = JSON.parse(await downloadText(p, row.getByRole('button', { name: 'Export JSON', exact: true })));
   expect(fromHistory.environment).toEqual(originalEnvironment);
   expect(fromHistory.buildId).toBe('older-source-build');
 });
@@ -402,15 +395,11 @@ test('three failed checkpoint writes show critical state, retry and preserve in-
   await launch(page, 60);
   // The opening saves fail at once; the third failure is the first ten-second retry.
   await expect(page.locator('#session-status')).toContainText('Checkpoints are not being saved', { timeout: 20000 });
-  await expect.poll(async () => (await report(page)).engines.cpu.counters.operations || 0).toBeGreaterThan(0);
+  await waitForCounter(page, 'cpu', 'operations');
   const s = await report(page);
   expect(s.checkpointFailures).toBeGreaterThanOrEqual(3);
   expect(s.lastHeartbeatAt).toBeUndefined();
-  expect(s.engines.cpu.counters.operations).toBeGreaterThan(0);
   expect(s.anomalies?.some(a => a.type === 'checkpoint_failure' && a.severity === 'critical')).toBe(true);
-  await page.evaluate(() => {
-    location.hash = 'writes-failed';
-  });
   await page.locator('#stop').click();
   await page.locator('#confirm-action').click();
 });

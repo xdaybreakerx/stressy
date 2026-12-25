@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OPEN_ENDED, ready, configure, closeAdvanced, stop, report } from './helpers';
+import { OPEN_ENDED, ready, configure, start, stop, report, waitForCounter } from './helpers';
 import { testOrigin } from './origin';
 
 test('offline reload runs cached workers and serves video byte ranges', async ({ page }) => {
@@ -33,9 +33,7 @@ test('offline reload runs cached workers and serves video byte ranges', async ({
     expect(range.length).toBe(64);
     expect(range.range).toMatch(/^bytes 0-63\//);
     await configure(page, 'combined', 5);
-    await closeAdvanced(page);
-    await page.locator('#start').click();
-    await expect(page.locator('#session-status')).toContainText('COMPLETE');
+    await start(page, 'COMPLETE');
     expect((await report(page)).engines.cpu.counters.operations).toBeGreaterThan(0);
   } finally {
     await origin.stop();
@@ -62,9 +60,7 @@ test('an updated worker waits while a session retains its original build', async
     await page.reload();
     await expect(page.locator('#session-status')).toContainText('Configure a session');
     await configure(page, 'cpu', OPEN_ENDED);
-    await closeAdvanced(page);
-    await page.locator('#start').click();
-    await expect(page.locator('#session-status')).toContainText('RUNNING');
+    await start(page);
     const initial = await report(page);
     origin.updateWorker();
     await page.evaluate(async () => {
@@ -82,7 +78,7 @@ test('an updated worker waits while a session retains its original build', async
     await expect(page.locator('#session-status')).toContainText('RUNNING');
     const current = await report(page);
     expect(current.buildId).toBe(initial.buildId);
-    await expect.poll(async () => (await report(page)).engines.cpu.counters.operations || 0).toBeGreaterThan(0);
+    await waitForCounter(page, 'cpu', 'operations');
     await stop(page);
   } finally {
     await origin.stop();
@@ -96,8 +92,7 @@ test('Delete all retires the offline worker and online reload rebuilds a complet
     await page.reload();
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     await configure(page, 'cpu', 2);
-    await page.locator('#start').click();
-    await expect(page.locator('#session-status')).toContainText('COMPLETE');
+    await start(page, 'COMPLETE');
     await page.locator('#sessions-open').click();
     await page.locator('#delete-all').click();
     await page.locator('#confirm-action').click();
@@ -120,8 +115,7 @@ test('Delete all retires the offline worker and online reload rebuilds a complet
     });
     expect(range).toEqual({ status: 206, length: 64 });
     await configure(page, 'cpu', 2);
-    await page.locator('#start').click();
-    await expect(page.locator('#session-status')).toContainText('COMPLETE');
+    await start(page, 'COMPLETE');
     expect((await report(page)).engines.cpu.counters.operations).toBeGreaterThan(0);
   } finally {
     await origin.stop();
@@ -158,7 +152,6 @@ test('a late offline verification cannot restore readiness after Delete all', as
   await expect(page.locator('#offline-status')).toContainText('Offline assets cleared');
   await page.keyboard.press('Escape');
   await configure(page, 'cpu', 2);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('COMPLETE');
+  await start(page, 'COMPLETE');
   expect((await report(page)).capabilities.offline.available).toBe(false);
 });

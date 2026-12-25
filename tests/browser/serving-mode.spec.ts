@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Session } from '../../src/types';
+import { configure, start } from './helpers';
 import { devServer } from './origin';
 
 let server: Awaited<ReturnType<typeof devServer>>;
@@ -33,12 +34,8 @@ for (const simulation of [false, true]) {
     const productionBuild = await (await request.get('/build.json')).json();
     await page.goto(`${origin}/?private=private-serving-mode-marker${simulation ? '&sim=1&timescale=600' : ''}`);
     await expect(page.locator('#session-status')).toContainText('Configure a session');
-    await page.locator('#profile').selectOption('cpu');
-    await page.locator('[data-intensity=low]').click();
-    await page.locator('[data-duration=custom]').click();
-    await page.locator('#seconds').fill('2');
-    await page.locator('#start').click();
-    await expect(page.locator('#session-status')).toContainText('COMPLETE');
+    await configure(page, 'cpu', 2);
+    await start(page, 'COMPLETE');
 
     const raw = await download(page, 'export');
     const record: Session = JSON.parse(raw);
