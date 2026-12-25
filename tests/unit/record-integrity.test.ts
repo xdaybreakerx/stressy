@@ -559,7 +559,7 @@ describe('record integrity', () => {
       await controller.stop();
       store.rows = [row('orphan', 'running'), row('finished', 'stopped'), row('current', 'running')];
       if (when === 'restore') await controller.restore();
-      else await controller.start(config('cpu', HOUR), capabilities(), false, { id: 'current' });
+      else await controller.start(config('cpu', HOUR), capabilities(), { id: 'current' });
       await flush();
       expect(store.rows.map(r => r.status)).toEqual([
         'interrupted',

@@ -113,7 +113,6 @@ export class Controller {
   async start(
     config: RunConfig,
     capabilities: Capabilities,
-    acknowledgeOmissions = false,
     metadata: {
       id?: string;
       jobRef?: string;
@@ -127,12 +126,8 @@ export class Controller {
       throw new Error('Stop the current session and wait for pending startup cleanup before starting another.');
     validateConfig(config);
     const effective = config.engines.filter(id => capabilities[id].available);
-    const omissions = Object.fromEntries(
-      config.engines.filter(id => !capabilities[id].available).map(id => [id, capabilities[id].reason]),
-    );
     if (effective.length === 0) throw new Error('No selected workload is available.');
-    if (Object.keys(omissions).length && !acknowledgeOmissions)
-      throw new Error('Acknowledge the omitted workloads before starting.');
+    if (effective.length < config.engines.length) throw new Error('A selected workload is unavailable.');
     this.pendingStartups++;
     this.busy = true;
     const wall = this.clock.wall(),
@@ -154,7 +149,7 @@ export class Controller {
       ...this.identity,
       config: copy(config),
       effectiveEngines: effective,
-      omissions,
+      omissions: {},
       capabilities: copy(capabilities),
       status: 'initialising',
       startedAt: this.iso(wall),
