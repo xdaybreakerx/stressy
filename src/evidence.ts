@@ -52,6 +52,8 @@ export function appendLog(session: Session | HistoryRecord, t: number, kind: str
     session.truncatedLogs++;
   }
 }
+const lastAliveAt = (session: Session | HistoryRecord): number =>
+  session.lastHeartbeatAt || Date.parse(session.lastCheckpointAt || session.startedAt);
 /**
  * Marks an unfinished record as interrupted; false if it had already ended. Its
  * execution is gone, so it must never be treated as live again.
@@ -62,9 +64,7 @@ export function interrupt(session: Session | HistoryRecord, now: number): boolea
   session.endReason = session.lastPageHideAt ? 'page_closed' : 'no_clean_shutdown';
   if (session.schemaVersion === 2) {
     session.outcome = 'interrupted';
-    session.endedAt = new Date(
-      session.lastHeartbeatAt || Date.parse(session.lastCheckpointAt || session.startedAt),
-    ).toISOString();
+    session.endedAt = new Date(lastAliveAt(session)).toISOString();
   } else session.endedAt = null;
   for (const id of session.effectiveEngines) session.engines[id].status = 'stopped';
   appendLog(
@@ -321,17 +321,7 @@ export class EvidenceSampler {
 }
 export function gapDuration(session: Session): number {
   return session.gaps.reduce(
-    (sum, g) =>
-      sum +
-      Math.max(
-        0,
-        Date.parse(
-          g.endedAt ||
-            new Date(
-              session.lastHeartbeatAt || Date.parse(session.lastCheckpointAt || session.startedAt),
-            ).toISOString(),
-        ) - Date.parse(g.startedAt),
-      ),
+    (sum, g) => sum + Math.max(0, (g.endedAt ? Date.parse(g.endedAt) : lastAliveAt(session)) - Date.parse(g.startedAt)),
     0,
   );
 }

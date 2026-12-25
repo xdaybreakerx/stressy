@@ -107,7 +107,7 @@ describe('media repetition lifecycle', () => {
     expect(videos[0].play).toHaveBeenCalledTimes(2); // No stall-triggered retries.
   });
 
-  it('ignores queued end events while paused and resumes only on request', async () => {
+  it('ignores queued end events while paused', async () => {
     await start();
     engine.pause();
     videos[0].finish();
@@ -115,9 +115,6 @@ describe('media repetition lifecycle', () => {
     await vi.advanceTimersByTimeAsync(10000);
     expect(videos[0].play).toHaveBeenCalledTimes(1);
     expect(events).toEqual([]);
-    await engine.resume();
-    expect(videos[0].play).toHaveBeenCalledTimes(2);
-    expect(videos[0].paused).toBe(false);
   });
 
   it('ignores a retired element end event after a new session starts', async () => {
@@ -167,16 +164,15 @@ describe('media repetition lifecycle', () => {
     expect(videos[0].paused).toBe(true);
   });
 
-  it('waits for rewind completion and ignores it after pause, even after explicit resume', async () => {
+  it('waits for rewind completion and ignores it after pause', async () => {
     await start();
     videos[0].finish();
     expect(videos[0].play).toHaveBeenCalledTimes(1);
     expect(videos[0].currentTime).toBe(0);
     expect(videos[0].paused).toBe(true);
     engine.pause();
-    await engine.resume();
     videos[0].seeked();
-    expect(videos[0].play).toHaveBeenCalledTimes(2); // Only the explicit resume.
+    expect(videos[0].play).toHaveBeenCalledTimes(1);
   });
 
   it('cancels pending startup on pause instead of starting an activity timer afterwards', async () => {

@@ -1,6 +1,6 @@
 // Imported only by development builds. No real workloads run in simulation.
 import type { Clock, Controller } from './controller';
-import { clearAnomaly, raiseAnomaly } from './evidence';
+import { clearAnomaly, RATE_KEYS, raiseAnomaly } from './evidence';
 import type { Capability, Engine, EngineConfig, EngineEvent, EngineId } from './types';
 export function simulatedClock(scale: number): Clock {
   const wall = Date.now(),
@@ -30,16 +30,8 @@ export class SimulatedEngine implements Engine {
     this.dispose();
     this.sessionId = id;
     this.total = 0;
-    this.last = this.clock.monotonic();
     this.rate = 1;
     this.stalled = false;
-    await this.resume();
-  }
-  pause(): void {
-    clearInterval(this.timer);
-    this.timer = undefined;
-  }
-  async resume(): Promise<void> {
     this.last = this.clock.monotonic();
     this.timer = setInterval(() => {
       const now = this.clock.monotonic(),
@@ -48,14 +40,17 @@ export class SimulatedEngine implements Engine {
       if (this.stalled) return;
       const nominal = { cpu: 350e6, gpu: 58, memory: 50 * 1048576, media: 10 }[this.id];
       this.total += nominal * delta * this.rate;
-      const keys = { cpu: 'operations', gpu: 'draws', memory: 'bytesVerified', media: 'playbackAdvances' };
       this.listener({
         sessionId: this.sessionId,
         engine: this.id,
         kind: 'activity',
-        counters: { [keys[this.id]]: this.total, ...(this.id === 'gpu' ? { confirmedFences: this.total } : {}) },
+        counters: { [RATE_KEYS[this.id]]: this.total, ...(this.id === 'gpu' ? { confirmedFences: this.total } : {}) },
       });
     }, 100);
+  }
+  pause(): void {
+    clearInterval(this.timer);
+    this.timer = undefined;
   }
   async stop(): Promise<void> {
     this.pause();

@@ -134,6 +134,23 @@ describe('advisory screen wake lock', () => {
     ]);
   });
 
+  it('corrects the acquired message on release and says nothing when none is held', async () => {
+    const lock = wakeLock(),
+      sentinel = new Sentinel();
+    lock.release();
+    expect(statuses).toEqual([]);
+    const acquiring = lock.acquire();
+    await flush();
+    requests[0](sentinel);
+    await acquiring;
+    lock.release();
+    lock.release();
+    expect(statuses).toEqual([
+      'Screen wake lock acquired; uninterrupted execution is not guaranteed.',
+      'Screen wake lock released.',
+    ]);
+  });
+
   it('releases a grant that arrives after the session already let go', async () => {
     const lock = wakeLock(),
       late = new Sentinel();

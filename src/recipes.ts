@@ -23,7 +23,7 @@ export function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 // Synchronous SHA-256 keeps fingerprint creation out of the media-start user gesture.
-// Verified against Node crypto/standard vectors; SubtleCrypto is used for recipe validation when available.
+// Verified against Node crypto/standard vectors.
 export function sha256(value: string): string {
   const bytes = new TextEncoder().encode(value),
     length = Math.ceil((bytes.length + 9) / 64) * 64,
@@ -93,9 +93,7 @@ export function fingerprint(config: RunConfig, appVersion: string): Fingerprint 
 export function recipe(config: RunConfig, appVersion: string): object {
   return { schema: 'stressy.recipe/1', appVersion, config };
 }
-export async function parseRecipe(
-  raw: string,
-): Promise<{ config: RunConfig; appVersion: string; fingerprint: Fingerprint }> {
+export async function parseRecipe(raw: string): Promise<{ config: RunConfig }> {
   if (new TextEncoder().encode(raw).byteLength > 16384) throw new Error('Recipe is too large (16 KiB limit).');
   const value = JSON.parse(raw);
   if (
@@ -130,14 +128,7 @@ export async function parseRecipe(
     'streams',
   ];
   if (Object.keys(c.settings).some(k => !settingKeys.includes(k))) throw new Error('Unknown recipe setting.');
-  const result = fingerprint(c, value.appVersion);
-  if (globalThis.crypto?.subtle) {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(fieldsForHash(result))));
-    result.configHash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0'))
-      .join('')
-      .slice(0, 12);
-  }
-  return { config: JSON.parse(JSON.stringify(c)), appVersion: value.appVersion, fingerprint: result };
+  return { config: JSON.parse(JSON.stringify(c)) };
 }
 export function servingModeLabel(mode: Session['environment']['servingMode']): string {
   return mode === 'development' ? 'Development server' : mode === 'production' ? 'Production build' : 'Unknown';
@@ -187,8 +178,4 @@ export function reportText(s: Session): string {
     'Limits: browser workload evidence, no diagnostic verdict. No temperature, fan or system log data.',
     'Interruption causes, physical utilisation and physical RAM coverage are not established.',
   ].join('\n');
-}
-
-function fieldsForHash({ configHash: _, ...fields }: Fingerprint): object {
-  return fields;
 }

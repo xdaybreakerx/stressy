@@ -10,7 +10,7 @@ import {
   outcome,
   rateChange,
 } from '../../src/evidence';
-import { canonical, sha256, fingerprint, recipe, parseRecipe, reportText } from '../../src/recipes';
+import { canonical, sha256, recipe, parseRecipe, reportText } from '../../src/recipes';
 import { retainedSessions } from '../../src/persistence';
 import { preset, requestedEngines } from '../../src/profiles';
 import type { HistoryRecord, RunConfig, Session } from '../../src/types';
@@ -198,7 +198,7 @@ describe('recipes and fingerprints', () => {
     expect(canonical({ b: 2, a: { d: 4, c: 3 } })).toBe(canonical({ a: { c: 3, d: 4 }, b: 2 }));
     const exported = recipe(config, '0.1.0');
     const parsed = await parseRecipe(JSON.stringify(exported));
-    expect(parsed.fingerprint).toEqual(fingerprint(config, '0.1.0'));
+    expect(parsed.config).toEqual(config);
     expect(JSON.stringify(exported)).not.toMatch(/notes|jobRef|observation/);
     await expect(parseRecipe(JSON.stringify({ ...exported, notes: 'private' }))).rejects.toThrow('private');
     await expect(parseRecipe(JSON.stringify({ schema: 'wrong' }))).rejects.toThrow('schema');
@@ -224,7 +224,6 @@ describe('recipes and fingerprints', () => {
     for (const legacy of legacyConfigs) {
       const parsed = await parseRecipe(JSON.stringify(recipe(legacy, '0.2.0')));
       expect(parsed.config).toEqual(legacy);
-      expect(parsed.fingerprint.resolved).toEqual(legacy.settings);
     }
   });
 });

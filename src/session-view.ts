@@ -1,6 +1,6 @@
 // Pure wording and derivation for session screens and reports. No DOM access, so the
 // headline, band, tab title and Review are computed once and cannot disagree.
-import { ANOMALY_CONFIG, RATE_KEYS, RATE_UNITS, rateChange } from './evidence';
+import { ANOMALY_CONFIG, RATE_KEYS, RATE_UNITS, isLive, rateChange } from './evidence';
 import { INPUT_BOUNDS, PROFILE_LABELS } from './profiles';
 import {
   ENGINE_IDS,
@@ -55,8 +55,6 @@ export function detectHelpOs(
   return undefined;
 }
 export interface LogWindow {
-  from: string;
-  to: string;
   range: string;
   commands: Record<HelpOs, string>;
 }
@@ -65,8 +63,6 @@ export function logWindow(t: number): LogWindow {
   const from = localDateTime(t - 180000),
     to = localDateTime(t + 180000);
   return {
-    from,
-    to,
     range: `${from} to ${to} (local time)`,
     commands: {
       macos: `log show --start '${from}' --end '${to}'`,
@@ -101,12 +97,11 @@ export function localStamp(t: number | string): string {
     size = Math.abs(offset);
   return `${localDateTime(time)} ${offset < 0 ? '-' : '+'}${two(Math.floor(size / 60))}:${two(size % 60)}`;
 }
-const LIVE = ['initialising', 'running', 'paused'];
 /** Time of day, with the date when the run crosses midnight or the time is not today. */
 export function timeLabel(t: number | string, s?: Session, now = Date.now()): string {
   const d = new Date(t),
     today = new Date(now).toDateString();
-  const end = s && (LIVE.includes(s.status) ? now : s.endedAt || s.lastHeartbeatAt || now);
+  const end = s && (isLive(s) ? now : s.endedAt || s.lastHeartbeatAt || now);
   const dated =
     d.toDateString() !== today || (!!s && new Date(s.startedAt).toDateString() !== new Date(end!).toDateString());
   const time = d.toLocaleTimeString();
