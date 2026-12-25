@@ -313,7 +313,10 @@ test('timers and CPU/memory activity stay visible and current during execution',
 test('every configured GPU pass is shaded rather than discarded as hidden overdraw', async ({ page, browserName }) => {
   // Software rendering shades every draw, so it passes with or without blending,
   // and is slow enough to time out on Linux CI. WebKit on macOS uses the real GPU.
-  test.skip(browserName === 'chromium', 'Headless Chromium renders in software.');
+  test.skip(
+    browserName === 'chromium' || (browserName === 'firefox' && process.platform === 'linux'),
+    'Headless Chromium, and Firefox on Linux test machines, render in software.',
+  );
   // Tile-based GPUs skip fragments fully covered by a later opaque draw, which
   // silently reduced three or four counted passes to one. Time the engine's own
   // context state directly, so display refresh rate cannot mask the cost.

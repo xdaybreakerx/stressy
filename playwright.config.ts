@@ -14,6 +14,7 @@ export default defineConfig({
   use: { baseURL, viewport: { width: 1360, height: 1100 }, trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 1100 } } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1360, height: 1100 } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1360, height: 1100 } } },
   ],
   webServer: { command: `npm run preview -- --port ${port} --strictPort`, url: baseURL, reuseExistingServer: false },

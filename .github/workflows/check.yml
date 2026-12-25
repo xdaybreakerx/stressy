@@ -91,3 +91,97 @@ jobs:
       - run: test "$RESULT" = success
         env:
           RESULT: ${{ needs.webkit-shards.result }}
+
+  # Firefox and Windows also run on virtual machines with no real graphics hardware, so
+  # passing is not evidence from a real computer. Like WebKit, a checked PR already ran
+  # them, and software graphics make splitting across machines the way to stay quick.
+  firefox-shards:
+    name: Linux Firefox (${{ matrix.shard }} of 3)
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # The system dependencies include the H.264 decoder that Firefox needs for the clip.
+      - run: npx playwright install --with-deps firefox
+      # Headless Firefox gives no WebGL2 without a graphics card. In a window on a
+      # virtual display it draws in software, so the GPU tests can run.
+      - run: xvfb-run -a npm run test:e2e -- --project=firefox --headed --workers=1 --shard=${{ matrix.shard }}/3
+      - name: Retain failure evidence
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: firefox-failure-evidence-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  firefox:
+    name: Linux Firefox checks
+    if: always() && github.event_name != 'push'
+    needs: firefox-shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.firefox-shards.result }}
+
+  windows-shards:
+    name: Windows Chromium (${{ matrix.shard }} of 4)
+    if: github.event_name != 'push'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # PowerShell can swallow the `--` that passes options through `npm run`.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      # Windows Server needs the media pack this installs before it can play the clip.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --project=chromium --workers=1 --shard=${{ matrix.shard }}/4
+      - name: Retain failure evidence
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows-failure-evidence-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows:
+    name: Windows Chromium checks
+    if: always() && github.event_name != 'push'
+    needs: windows-shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.windows-shards.result }}

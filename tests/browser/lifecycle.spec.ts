@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OPEN_ENDED, ready, configure, closeAdvanced, stop, report } from './helpers';
+import { OPEN_ENDED, ready, configure, closeAdvanced, start, stop, report } from './helpers';
 import { expectNeutralPresentation } from './previews';
 
 test('pause excludes wall time and reload recovers an interrupted checkpoint', async ({ page }) => {
@@ -45,6 +45,19 @@ test('storage denial is visible while workloads and export remain available', as
   const result = await report(page);
   expect(result.capabilities.storage.available).toBe(false);
   expect(result.lastCheckpointAt).toBeNull();
+});
+test('an unanswered persistent-storage request does not hold up startup or a run', async ({ page }) => {
+  // Firefox asks the user before granting it, so the request can stay open indefinitely.
+  await page.addInitScript(() => {
+    Object.defineProperty(StorageManager.prototype, 'persist', {
+      configurable: true,
+      value: () => new Promise<boolean>(() => {}),
+    });
+  });
+  await ready(page);
+  await configure(page);
+  await start(page, 'COMPLETE');
+  expect((await report(page)).preflight?.find(c => c.check === 'storage persistence')?.result).toBe('warn');
 });
 test('unavailable GPU blocks selected profiles while CPU remains available', async ({ page }) => {
   await page.addInitScript(() => {
