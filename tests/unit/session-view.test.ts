@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   configProblem,
   describeSession,
+  detectHelpOs,
   engineRow,
   errorText,
   recipeChanges,
@@ -9,6 +10,7 @@ import {
   formatTime,
   graphicsLabel,
   localStamp,
+  logWindow,
   logWindowText,
   signedChange,
   slowdownNote,
@@ -196,8 +198,15 @@ describe('time formats', () => {
   });
   it('builds a local log window with matching macOS, Windows and Linux commands', () => {
     const t = new Date(2026, 11, 24, 9, 5, 0).getTime();
-    const lines = logWindowText(t).split('\n');
-    expect(lines).toEqual([
+    const w = logWindow(t);
+    expect(w.range).toBe('2026-12-24 09:02:00 to 2026-12-24 09:08:00 (local time)');
+    expect(w.commands).toEqual({
+      macos: "log show --start '2026-12-24 09:02:00' --end '2026-12-24 09:08:00'",
+      windows:
+        "Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=[datetime]'2026-12-24 09:02:00'; EndTime=[datetime]'2026-12-24 09:08:00'}",
+      linux: "journalctl --since '2026-12-24 09:02:00' --until '2026-12-24 09:08:00'",
+    });
+    expect(logWindowText(t).split('\n')).toEqual([
       '2026-12-24 09:02:00 to 2026-12-24 09:08:00 (local time)',
       'macOS (Terminal):',
       "log show --start '2026-12-24 09:02:00' --end '2026-12-24 09:08:00'",
@@ -206,6 +215,18 @@ describe('time formats', () => {
       'Linux (terminal):',
       "journalctl --since '2026-12-24 09:02:00' --until '2026-12-24 09:08:00'",
     ]);
+  });
+  it('guesses a desktop OS hint for help text and falls back to undefined when ambiguous', () => {
+    expect(detectHelpOs({ userAgentData: { platform: 'macOS' } })).toBe('macos');
+    expect(detectHelpOs({ platform: 'MacIntel' })).toBe('macos');
+    expect(detectHelpOs({ userAgentData: { platform: 'Windows' } })).toBe('windows');
+    expect(detectHelpOs({ platform: 'Win32' })).toBe('windows');
+    expect(detectHelpOs({ platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' })).toBe('linux');
+    expect(detectHelpOs({ platform: 'Linux armv8l', userAgent: 'Mozilla/5.0 (Android 14; Mobile)' })).toBeUndefined();
+    expect(detectHelpOs({ platform: 'iPhone', userAgent: 'CPU iPhone OS 17_0 like Mac OS X' })).toBeUndefined();
+    expect(detectHelpOs({ userAgentData: { platform: 'Chrome OS' } })).toBeUndefined();
+    expect(detectHelpOs({ platform: 'FreeBSD amd64' })).toBeUndefined();
+    expect(detectHelpOs({})).toBeUndefined();
   });
 });
 
