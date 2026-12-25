@@ -8,7 +8,7 @@ Use Node.js 24.
 
 ```sh
 npm ci
-npx playwright install chromium webkit
+npx playwright install chromium firefox webkit
 npm run dev
 ```
 
@@ -37,8 +37,9 @@ Add `?sim=1&timescale=600` to the development address. It uses virtual time and 
 - Tests run in parallel. Do not rely on order, a fixed port or another test's data. Use `testOrigin()` or `devServer()` for a server of your own, and `--workers=1` to check whether a failure needs parallel load.
 - Give a run that the test stops itself `OPEN_ENDED` seconds. A short run can finish first on a slow machine.
 - A regression test should fail without the fix. Check that before committing.
+- On Linux without a graphics card, headless Firefox has no WebGL2. Run it as CI does: `xvfb-run -a npm run test:e2e -- --project=firefox --headed`.
 
-Pull requests run the unit tests, build and Chromium on Linux, and WebKit on macOS. Failed runs keep traces for seven days, so use made-up data in tests.
+Pull requests run the unit tests and build, then the browser tests in Chromium on Linux and Windows, Firefox on Linux and WebKit on macOS. These are virtual machines, so passing is not evidence from real hardware. Failed runs keep traces for seven days, so use made-up data in tests.
 
 ## Pull requests
 

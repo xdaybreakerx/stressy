@@ -13,8 +13,9 @@ const ASSETS = ${JSON.stringify(assets)};
 const urls = ASSETS.map(path => new URL(path, self.registration.scope).href);
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
-  // Revalidate: a CDN or browser cache may still hold an older copy of an unhashed asset.
-  try { await cache.addAll(urls.map(url => new Request(url, { cache: 'no-cache' }))); } catch (error) { await caches.delete(CACHE); throw error; }
+  // Skip the HTTP cache: it may hold an older copy of an unhashed asset, and Firefox
+  // revalidates the partly cached clip into a 206 response, which cannot be stored.
+  try { await cache.addAll(urls.map(url => new Request(url, { cache: 'reload' }))); } catch (error) { await caches.delete(CACHE); throw error; }
 })()));
 // No skipWaiting or clients.claim: an update cannot replace the worker controlling
 // an active session. Activation naturally waits for old tabs to close.

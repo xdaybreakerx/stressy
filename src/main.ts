@@ -114,7 +114,6 @@ async function application(): Promise<void> {
     starting = false,
     otherTab = false,
     storagePersistent = false,
-    persistRequested = false,
     offlineReset = false;
   let tabState = '',
     renderedBusy = false,
@@ -886,18 +885,6 @@ async function application(): Promise<void> {
             '100 local records retained. Export/delete a record before starting another persisted session.',
           );
       }
-      if (!persistRequested) {
-        persistRequested = true;
-        if (navigator.storage?.persist)
-          void navigator.storage
-            .persist()
-            .then(result => {
-              storagePersistent = result;
-              if (controller.session) controller.session.preflight = preflight();
-              render();
-            })
-            .catch(() => {});
-      }
       void wakeLock.acquire();
       await controller.start(configuration(), capabilities!, false, {
         id,
@@ -1412,14 +1399,18 @@ async function application(): Promise<void> {
     } finally {
       lockedTasks--;
     }
-    try {
-      storagePersistent = navigator.storage?.persist
-        ? await navigator.storage.persist()
-        : (await navigator.storage?.persisted?.()) || false;
-      persistRequested = !!navigator.storage?.persist;
-    } catch {
-      /* Warning retained. */
-    }
+    // Never awaited: Firefox asks the user, and the promise stays open until they answer.
+    void navigator.storage
+      ?.persist?.()
+      .then(granted => {
+        storagePersistent = granted;
+        // An earlier record keeps the readiness it was recorded with.
+        if (controller.session && isLive(controller.session)) controller.session.preflight = preflight();
+        render();
+      })
+      .catch(() => {
+        /* Warning retained. */
+      });
     ready = true;
     render(true);
     if (location.hash === '#sessions') {

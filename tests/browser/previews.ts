@@ -44,7 +44,14 @@ export async function expectNeutralPresentation(page: Page) {
         }
       const contains = [...node.querySelectorAll('canvas, video')].every(child => {
         const r = child.getBoundingClientRect();
-        return r.left >= covered.left && r.top >= covered.top && r.right <= covered.right && r.bottom <= covered.bottom;
+        // Firefox's sizes can differ in the fifth decimal place between a child and its cover.
+        const slack = 0.01;
+        return (
+          r.left >= covered.left - slack &&
+          r.top >= covered.top - slack &&
+          r.right <= covered.right + slack &&
+          r.bottom <= covered.bottom + slack
+        );
       });
       return { unexpected, contains, background: style.backgroundColor, opacity: style.opacity };
     }, png);

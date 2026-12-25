@@ -1,6 +1,6 @@
 # Compatibility and hardware testing
 
-Last updated 24 December 2026.
+Last updated 25 December 2026.
 
 ## What has been tested
 
@@ -9,7 +9,7 @@ Last updated 24 December 2026.
 | M2 Pro MacBook Pro, macOS 27.3, Safari 27.3 | Load measured at every intensity, below. A 12-hour run completed in October on an earlier version, with two pauses |
 | Other Apple Silicon Macs | None yet |
 | Intel Macs | One 12-hour run in October on an earlier version and an unsupported browser, Safari 15.3. The current version is untested |
-| Windows and Linux | Automated tests pass in Chromium on Linux with software graphics. No real hardware |
+| Windows and Linux | Automated tests only, on virtual machines: Chromium on both, Firefox on Linux. No real hardware |
 
 No system has completed an uninterrupted 24-hour run yet.
 
