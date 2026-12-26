@@ -165,7 +165,8 @@ export class IndexedSessionStore implements SessionStore {
     const saved = this.savedPoints.get(session.id),
       since = saved || 0;
     const pruned: string[] = [];
-    let full = false;
+    let full = false,
+      failure: unknown;
     await this.write(['sessions', 'history', 'checkpoints', 'anomalies'], tx => {
       // Retention reads the whole history: too slow for every ten-second save, and only
       // a session's first and final saves can change what is kept. Others read their own row.
@@ -214,11 +215,13 @@ export class IndexedSessionStore implements SessionStore {
             }
           };
           for (const anomaly of anomalies) stored.put(anomaly);
-        } catch {
+        } catch (e) {
+          failure = e;
           tx.abort();
         }
       };
     }).catch(error => {
+      if (failure !== undefined) throw Object.assign(new Error(error.message), { cause: failure });
       if (!full) throw error;
       throw new Error(
         `Local history is full: ${TOTAL_SESSION_LIMIT} sessions are kept and none can be removed automatically. Export this run, then delete older records in Sessions`,

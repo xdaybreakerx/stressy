@@ -41,9 +41,6 @@
   min-width: 180px;
   max-width: 420px;
 }
-.display-picker label {
-  margin-top: 0;
-}
 .display-navigation {
   display: flex;
   flex-wrap: wrap;

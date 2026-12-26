@@ -4,6 +4,8 @@ import {
   type Engine,
   type EngineEvent,
   type EngineId,
+  type GapCause,
+  type PauseReason,
   type RunConfig,
   type Session,
 } from './types';
@@ -23,9 +25,7 @@ import {
   raiseAnomaly,
 } from './evidence';
 import { fingerprint } from './recipes';
-import type { PauseReason, GapCause } from './types';
 
-export { isLive };
 const MAX_GAPS = 500;
 const MAX_GRAPHICS_NAMES = 4;
 // Engines report about once a second, so a tick later than this delayed their reports too.
@@ -501,6 +501,7 @@ export class Controller {
     this.transitioning = true;
     this.pendingStartups++;
     const session = this.session;
+    // Media continues across phases. Preserve any pre-resume counter offset.
     for (const id of session.effectiveEngines)
       if (id !== 'media') this.counterOffsets.set(id, { ...session.engines[id].counters });
     try {
@@ -512,7 +513,6 @@ export class Controller {
       if (session.status !== 'running') return;
       session.phase = name;
       await this.startEngines(true);
-      // Media continues across phases. Preserve any pre-resume counter offset.
       // Sleep during the restart would be lost when the tick baseline moves below.
       if (this.checkGap() || session.status !== 'running') {
         for (const engine of this.activeEngines()) engine.pause();
@@ -699,10 +699,7 @@ export class Controller {
           if (heartbeat) this.session.lastHeartbeatAt = snapshot.lastHeartbeatAt;
           if (this.session.checkpointFailures) this.log('storage-recovered', 'Checkpoint writes recovered.');
           this.session.checkpointFailures = 0;
-          this.session.capabilities.storage = {
-            available: true,
-            reason: 'Checkpoint committed locally; browser storage may still be evicted.',
-          };
+          this.session.capabilities.storage = snapshot.capabilities.storage;
           clearAnomaly(this.session, 'checkpoint_failure', this.clock.wall());
         }
       } catch (error) {

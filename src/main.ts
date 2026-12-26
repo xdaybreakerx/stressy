@@ -1,7 +1,7 @@
 import './style.css';
 import { initialisePresentation, openDialog, closeDialog } from './presentation';
 import { detectCapabilities } from './capabilities';
-import { Controller, isLive } from './controller';
+import { Controller } from './controller';
 import { GpuEngine } from './engines/gpu';
 import { MediaEngine } from './engines/media';
 import { WorkerEngine } from './engines/worker';
@@ -12,6 +12,7 @@ import {
   ENGINE_IDS,
   type Anomaly,
   type Capabilities,
+  type Checkpoint,
   type EngineConfig,
   type EngineId,
   type Intensity,
@@ -21,7 +22,7 @@ import {
 } from './types';
 import { WakeLock } from './wake-lock';
 import { RunOwnership } from './ownership';
-import { gapDuration, outcome, RATE_UNITS, rateChange } from './evidence';
+import { gapDuration, isLive, outcome, RATE_UNITS, rateChange } from './evidence';
 import { canonical, parseRecipe, recipe, reportText, servingModeLabel } from './recipes';
 import { Timeline } from './timeline';
 import {
@@ -279,7 +280,7 @@ async function application(): Promise<void> {
     li.textContent = value;
     return li;
   };
-  function setView(id: 'gpu' | 'media', shown: boolean, record = true): void {
+  function setView(id: 'gpu' | 'media', shown: boolean): void {
     shownViews.set(id, shown);
     hidden(`${id}-cover`, shown);
     button(`${id}-view`).setAttribute('aria-expanded', String(shown));
@@ -287,11 +288,10 @@ async function application(): Promise<void> {
     const any = !!shownViews.get('gpu') || !!shownViews.get('media');
     button('previews-toggle').textContent = `Previews: ${any ? 'on' : 'off'}`;
     button('previews-toggle').setAttribute('aria-expanded', String(any));
-    if (record)
-      controller.recordEvent(
-        'presentation',
-        `${id === 'media' ? 'video' : 'GPU'} preview ${shown ? 'shown' : 'hidden'}.`,
-      );
+    controller.recordEvent(
+      'presentation',
+      `${id === 'media' ? 'video' : 'GPU'} preview ${shown ? 'shown' : 'hidden'}.`,
+    );
   }
   for (const id of ['gpu', 'media'] as const)
     button(`${id}-view`).addEventListener('click', () => setView(id, !shownViews.get(id)));
@@ -359,11 +359,9 @@ async function application(): Promise<void> {
         focused = (document.activeElement as HTMLElement | null)?.dataset.anomaly;
       list.replaceChildren();
       if (!items.length) {
-        const li = document.createElement('li');
-        li.className = 'list-empty';
-        li.textContent =
-          s.schemaVersion === 1 ? 'Legacy record: anomaly evidence unavailable.' : 'No recorded anomalies.';
-        list.append(li);
+        list.append(
+          emptyItem(s.schemaVersion === 1 ? 'Legacy record: anomaly evidence unavailable.' : 'No recorded anomalies.'),
+        );
       }
       for (const a of items) {
         const li = document.createElement('li'),
@@ -428,9 +426,10 @@ async function application(): Promise<void> {
     box.replaceChildren();
     const a = s.anomalies?.find(item => item.id === chosen?.id);
     if (!a) return;
-    const point = (s.checkpoints || []).reduce<
-      Session['checkpoints'] extends (infer T)[] ? T | undefined : import('./types').Checkpoint | undefined
-    >((best, p) => (!best || Math.abs(p.t - a.t) < Math.abs(best.t - a.t) ? p : best), undefined);
+    const point = (s.checkpoints || []).reduce<Checkpoint | undefined>(
+      (best, p) => (!best || Math.abs(p.t - a.t) < Math.abs(best.t - a.t) ? p : best),
+      undefined,
+    );
     const p = document.createElement('p');
     p.textContent = `${timeLabel(a.t, s)} · ${a.severity} · ${a.type.replace(/_/g, ' ')} · ${errorText(a.detail)} · ${a.clearedAt ? `cleared after ${formatTime(a.clearedAt - a.t)}` : 'not recorded as cleared'}${a.gapCause ? ` · ${a.gapCause.replace(/_/g, ' ')} (suspected)` : ''}`;
     box.append(p);
@@ -612,7 +611,6 @@ async function application(): Promise<void> {
     hidden('export-report', !review || s?.schemaVersion !== 2);
     hidden('print-session', !review || s?.schemaVersion !== 2);
     hidden('copy-log-window', !review);
-    button('export').disabled = !s;
     hidden('run-bottom', review);
     hidden('review-anomalies', !review);
     hidden('review-observation', !review);
@@ -1020,7 +1018,7 @@ async function application(): Promise<void> {
   button('save-recipe').addEventListener('click', () => saveRecipe(configuration()));
   button('import-recipe').addEventListener('click', () => input('recipe-file').click());
   async function importFile(file: File): Promise<void> {
-    if (isLive(controller.session) || controller.session) throw new Error('Open Setup before importing a recipe.');
+    if (controller.session) throw new Error('Open Setup before importing a recipe.');
     if (file.size > 16384) throw new Error('Recipe exceeds 16 KiB.');
     const parsed = await parseRecipe(await file.text());
     pendingRecipe = parsed.config;
