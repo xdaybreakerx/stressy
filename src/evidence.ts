@@ -274,7 +274,7 @@ export class EvidenceSampler {
           if (samples.length > 60) samples.shift();
         }
       }
-      if (point.activeMs >= ANOMALY_CONFIG.warmupMs + ANOMALY_CONFIG.baselineMs) {
+      if (point.activeMs > ANOMALY_CONFIG.warmupMs + ANOMALY_CONFIG.baselineMs) {
         const baseline = (evidence.baselines[session.phase] ||= Object.fromEntries(
           session.effectiveEngines.map(id => [id, median(warmup[id] || [])]),
         ));

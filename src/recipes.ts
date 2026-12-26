@@ -148,7 +148,7 @@ export function reportText(s: Session): string {
     `Graphics (as named by the browser): ${runGraphics(s)}`,
     `Protocol: ${s.config.profile}, ${s.config.intensity}, ${formatDuration(s.config.durationMs)} planned`,
     `Seed ${s.config.seed}; hash ${s.fingerprint?.configHash || 'Legacy'}; app ${s.appVersion}, build ${s.buildId}; serving mode ${servingModeLabel(s.environment?.servingMode)}`,
-    `Resolved: ${settings.workers} workers, ${settings.dutyCycle * 100}% duty, ${settings.resolution}px, ${settings.complexity} iterations, ${settings.passes} passes`,
+    `Resolved: ${settings.workers} workers, ${Math.round(settings.dutyCycle * 100)}% duty, ${settings.resolution}px, ${settings.complexity} iterations, ${settings.passes} passes`,
     `Memory ${settings.memoryMiB} MiB / ${settings.memoryPattern}, churn ${settings.churn}; ${settings.streams} video streams`,
     `Started: ${localStamp(s.startedAt)}`,
     `Ended / last committed heartbeat: ${s.endedAt ? localStamp(s.endedAt) : 'Unknown'} / ${s.lastHeartbeatAt ? localStamp(s.lastHeartbeatAt) : 'Unknown'}`,

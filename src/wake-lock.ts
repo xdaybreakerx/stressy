@@ -7,8 +7,10 @@ export class WakeLock {
   ) {}
   async acquire(): Promise<void> {
     const generation = ++this.generation;
-    await this.sentinel?.release();
+    // Cleared first, so the sentinel's release event does not report a loss.
+    const held = this.sentinel;
     this.sentinel = undefined;
+    await held?.release();
     if (!navigator.wakeLock) {
       this.status('Wake lock unavailable. Configure system sleep settings for unattended use.');
       return;
