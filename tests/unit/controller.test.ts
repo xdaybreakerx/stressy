@@ -115,7 +115,7 @@ describe('session coverage and recovery', () => {
   it.each(['development', 'production', 'unknown'] as const)(
     'retains recorded %s serving mode through checkpoints and restore',
     async servingMode => {
-      await controller.start(config(), capabilities(), false, { servingMode });
+      await controller.start(config(), capabilities(), { servingMode });
       expect(controller.report()?.environment.servingMode).toBe(servingMode);
       expect(store.saved?.environment.servingMode).toBe(servingMode);
       controller.dispose();
@@ -273,20 +273,17 @@ describe('session coverage and recovery', () => {
     expect(controller.session?.status).toBe('paused');
     expect(controller.session?.observedActiveMs).toBe(0);
   });
-  it('requires omission acknowledgement and preserves requested versus effective engines', async () => {
+  it('refuses to start when any selected workload is unavailable', async () => {
     const caps = capabilities();
     caps.gpu = { available: false, reason: 'WebGL2 unavailable' };
-    await expect(controller.start(config('combined'), caps)).rejects.toThrow('Acknowledge');
-    await controller.start(config('combined'), caps, true);
-    expect(controller.session?.config.engines).toContain('gpu');
-    expect(controller.session?.effectiveEngines).not.toContain('gpu');
-    expect(controller.session?.omissions.gpu).toBe('WebGL2 unavailable');
-    expect(controller.session?.engines.gpu.status).toBe('omitted');
+    await expect(controller.start(config('combined'), caps)).rejects.toThrow('unavailable');
+    expect(controller.session).toBeUndefined();
+    expect(engines.every(engine => engine.starts === 0)).toBe(true);
   });
   it('rejects a single-engine profile whose capability is unavailable', async () => {
     const caps = capabilities();
     caps.gpu.available = false;
-    await expect(controller.start(config('gpu'), caps, true)).rejects.toThrow('No selected workload');
+    await expect(controller.start(config('gpu'), caps)).rejects.toThrow('No selected workload');
   });
   it('ignores stale messages from a previous session', async () => {
     await controller.start(config(), capabilities());
@@ -448,7 +445,7 @@ describe('session coverage and recovery', () => {
       expect(controller.session?.status).toBe('stopped');
       expect(engines.every(engine => engine.stopped)).toBe(true);
       expect(controller.busy).toBe(true);
-      await expect(controller.start(config('combined'), capabilities(), false, { id: 'new-session' })).rejects.toThrow(
+      await expect(controller.start(config('combined'), capabilities(), { id: 'new-session' })).rejects.toThrow(
         'pending startup cleanup',
       );
       expect(controller.session?.id).toBe(oldId);
@@ -456,7 +453,7 @@ describe('session coverage and recovery', () => {
       await resuming;
       expect(engines.every(engine => engine.stopped)).toBe(true);
       expect(controller.busy).toBe(false);
-      await controller.start(config('combined'), capabilities(), false, { id: 'new-session' });
+      await controller.start(config('combined'), capabilities(), { id: 'new-session' });
       await flush();
       advance(1000);
       expect(controller.session?.id).toBe('new-session');

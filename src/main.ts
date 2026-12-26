@@ -884,7 +884,7 @@ async function application(): Promise<void> {
           );
       }
       void wakeLock.acquire();
-      await controller.start(configuration(), capabilities!, false, {
+      await controller.start(configuration(), capabilities!, {
         id,
         jobRef: input('job-ref').value,
         checklistAck: ['visible', 'power', 'sleep'].filter(x => input(`ack-${x}`).checked),
