@@ -257,6 +257,11 @@ test('appearance toggle supports Enter and Space without pausing runs or changin
 });
 test('configuration help dialogs retain focus and expose authoritative ranges', async ({ page }) => {
   await ready(page);
+  const limits = page.locator('[data-help=limits]');
+  await limits.click();
+  await expect(limits).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(limits).toHaveAttribute('aria-expanded', 'false');
   await page.locator('[data-duration=custom]').click();
   for (const id of ['profile', 'duration', 'intensity', 'seconds']) {
     const trigger = page.locator(`#${id}-help`);
