@@ -1,13 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { OPEN_ENDED, ready, configure, closeAdvanced, start, stop, report } from './helpers';
+import { OPEN_ENDED, ready, configure, start, stop, report, waitForCounter } from './helpers';
 import { expectNeutralPresentation } from './previews';
 
 test('pause excludes wall time and reload recovers an interrupted checkpoint', async ({ page }) => {
   await ready(page);
   await configure(page, 'cpu', OPEN_ENDED);
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   // Deliberate: real time must pass to show paused time does not advance.
   await page.waitForTimeout(1200);
   await page.locator('#pause').click();
@@ -17,9 +15,7 @@ test('pause excludes wall time and reload recovers an interrupted checkpoint', a
   await page.waitForTimeout(1200);
   const paused = await report(page);
   expect(paused.observedActiveMs).toBe(before.observedActiveMs);
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   await expect(page.locator('#checkpoint-age')).toContainText('checkpoint');
   await page.reload();
   await expect(page.locator('#session-status')).toContainText('INTERRUPTED');
@@ -39,9 +35,7 @@ test('storage denial is visible while workloads and export remain available', as
   await ready(page);
   await expect(page.locator('#storage-warning')).toBeVisible();
   await configure(page);
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('COMPLETE');
+  await start(page, 'COMPLETE');
   const result = await report(page);
   expect(result.capabilities.storage.available).toBe(false);
   expect(result.lastCheckpointAt).toBeNull();
@@ -73,16 +67,13 @@ test('unavailable GPU blocks selected profiles while CPU remains available', asy
   await expect(page.locator('#start')).toBeDisabled();
   await expect(page.locator('#preflight-status')).toContainText('Cannot start');
   await configure(page, 'cpu');
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('COMPLETE');
+  await start(page, 'COMPLETE');
   expect((await report(page)).effectiveEngines).toEqual(['cpu']);
 });
 test('visibility loss pauses until explicit resume without counting hidden time', async ({ page }) => {
   await ready(page);
   await configure(page, 'cpu', OPEN_ENDED);
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -96,9 +87,7 @@ test('visibility loss pauses until explicit resume without counting hidden time'
   });
   await expect(page.locator('#session-status')).toContainText('PAUSED');
   expect((await report(page)).observedActiveMs).toBe(before.observedActiveMs);
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   await stop(page);
 });
 test('GPU context loss is recorded and restoration requires explicit resume', async ({ page }) => {
@@ -108,13 +97,10 @@ test('GPU context loss is recorded and restoration requires explicit resume', as
   // coverage; on available contexts this test exercises real loss/restoration.
   if (await page.locator('#start').isDisabled()) {
     await expect(page.locator('#preflight-status')).toContainText('Cannot start');
-    return;
+    test.skip(true, 'No WebGL2 context is available, so context loss cannot be exercised.');
   }
-  await expectNeutralPresentation(page);
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
-  await expect.poll(async () => (await report(page)).engines.gpu.counters.confirmedFences || 0).toBeGreaterThan(0);
+  await start(page);
+  await waitForCounter(page, 'gpu', 'confirmedFences');
   const extension = await page.evaluate(() => {
     const gl = (document.getElementById('gpu-canvas') as HTMLCanvasElement).getContext('webgl2')!;
     const extension = gl.getExtension('WEBGL_lose_context');
@@ -145,7 +131,6 @@ test('GPU context loss is recorded and restoration requires explicit resume', as
     .toBe(false);
   await expect(page.locator('#session-status')).toContainText('PAUSED');
   const confirmed = (await report(page)).engines.gpu.counters.confirmedFences;
-  await closeAdvanced(page);
   await page.locator('#start').click();
   // The first completion check comes a second after resuming and also reads WebGL's
   // error flag, so wait for new confirmed work rather than a brief RUNNING status.

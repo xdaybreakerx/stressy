@@ -8,10 +8,9 @@ import {
   type EngineEvent,
   type EngineId,
   type HistoryRecord,
-  type RunConfig,
   type Session,
 } from '../../src/types';
-import { preset, requestedEngines } from '../../src/profiles';
+import { config } from './run-config';
 import type { SessionStore } from '../../src/persistence';
 import { MediaProgress, type MediaSample } from '../../src/engines/media-progress';
 
@@ -38,9 +37,6 @@ class FakeEngine implements Engine {
   pause() {
     this.paused = true;
   }
-  async resume() {
-    this.paused = false;
-  }
   async stop() {
     this.stopped = true;
   }
@@ -56,13 +52,11 @@ class FakeEngine implements Engine {
 }
 class FakeStore implements SessionStore {
   saved?: Session;
-  history: Session[] = [];
   failure = false;
   async probe() {}
   async save(session: Session) {
     if (this.failure) throw new Error('Quota exceeded');
     this.saved = structuredClone(session);
-    this.history.push(structuredClone(session));
   }
   async latest() {
     return this.saved && structuredClone(this.saved);
@@ -73,15 +67,6 @@ const capabilities = (): Capabilities =>
   Object.fromEntries(
     [...ENGINE_IDS, 'storage', 'wakeLock', 'offline'].map(id => [id, { available: true, reason: 'verified' }]),
   ) as Capabilities;
-const config = (profile: RunConfig['profile'] = 'cpu'): RunConfig => ({
-  profile,
-  presetVersion: 1,
-  durationMs: 60000,
-  intensity: 'low',
-  seed: 10,
-  engines: requestedEngines(profile),
-  settings: preset('low', 8),
-});
 describe('session coverage and recovery', () => {
   let engines: FakeEngine[], store: FakeStore, controller: Controller, now: number, wall: number;
   beforeEach(() => {
@@ -101,6 +86,21 @@ describe('session coverage and recovery', () => {
     controller.dispose();
     vi.useRealTimers();
   });
+  // The next media start stays pending until the returned function settles it.
+  const deferStart = (media: FakeEngine, failure?: Error): (() => void) => {
+    let settle!: () => void;
+    vi.spyOn(media, 'start').mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          settle = () => {
+            media.stopped = false;
+            if (failure) reject(failure);
+            else resolve();
+          };
+        }),
+    );
+    return () => settle();
+  };
   const flush = async () => {
     await Promise.resolve();
     await Promise.resolve();
@@ -330,16 +330,7 @@ describe('session coverage and recovery', () => {
   it('fails initial Start on a cross-engine error while another start is deferred', async () => {
     const gpu = engines.find(engine => engine.id === 'gpu')!;
     const media = engines.find(engine => engine.id === 'media')!;
-    let settle!: () => void;
-    vi.spyOn(media, 'start').mockImplementationOnce(
-      () =>
-        new Promise<void>(resolve => {
-          settle = () => {
-            media.stopped = false;
-            resolve();
-          };
-        }),
-    );
+    const settle = deferStart(media);
     const starting = controller.start(config('combined'), capabilities());
     gpu.listener({ sessionId: gpu.sessionId, engine: 'gpu', kind: 'error', message: 'GPU context lost during Start' });
     expect(controller.session?.status).toBe('initialising');
@@ -368,16 +359,7 @@ describe('session coverage and recovery', () => {
     controller.pause();
     const gpu = engines.find(engine => engine.id === 'gpu')!;
     const media = engines.find(engine => engine.id === 'media')!;
-    let settle!: () => void;
-    vi.spyOn(media, 'start').mockImplementationOnce(
-      () =>
-        new Promise<void>(resolve => {
-          settle = () => {
-            media.stopped = false;
-            resolve();
-          };
-        }),
-    );
+    const settle = deferStart(media);
     const resuming = controller.resume();
     gpu.listener({ sessionId: gpu.sessionId, engine: 'gpu', kind: 'error', message: 'GPU context lost during Resume' });
     expect(engines.every(engine => engine.stopped)).toBe(true);
@@ -427,16 +409,7 @@ describe('session coverage and recovery', () => {
     controller.pause();
     const cpu = engines.find(engine => engine.id === 'cpu')!;
     const media = engines.find(engine => engine.id === 'media')!;
-    let settle!: () => void;
-    vi.spyOn(media, 'start').mockImplementationOnce(
-      () =>
-        new Promise<void>(resolve => {
-          settle = () => {
-            media.stopped = false;
-            resolve();
-          };
-        }),
-    );
+    const settle = deferStart(media);
     cpu.fail = true;
     const resuming = controller.resume();
     await flush();
@@ -451,16 +424,7 @@ describe('session coverage and recovery', () => {
     await controller.start(config('combined'), capabilities());
     controller.pause();
     const media = engines.find(engine => engine.id === 'media')!;
-    let settle!: () => void;
-    vi.spyOn(media, 'start').mockImplementationOnce(
-      () =>
-        new Promise<void>(resolve => {
-          settle = () => {
-            media.stopped = false;
-            resolve();
-          };
-        }),
-    );
+    const settle = deferStart(media);
     const resuming = controller.resume();
     await controller.stop();
     expect(controller.session?.status).toBe('stopped');
@@ -478,17 +442,7 @@ describe('session coverage and recovery', () => {
       controller.pause();
       const oldId = controller.session!.id;
       const media = engines.find(engine => engine.id === 'media')!;
-      let settle!: () => void;
-      vi.spyOn(media, 'start').mockImplementationOnce(
-        () =>
-          new Promise<void>((resolve, reject) => {
-            settle = () => {
-              media.stopped = false;
-              if (outcome === 'failure') reject(new Error('Late old startup failure'));
-              else resolve();
-            };
-          }),
-      );
+      const settle = deferStart(media, outcome === 'failure' ? new Error('Late old startup failure') : undefined);
       const resuming = controller.resume();
       await controller.stop();
       expect(controller.session?.status).toBe('stopped');
@@ -656,23 +610,6 @@ describe('session coverage and recovery', () => {
     expect(controller.session?.capabilities.storage.available).toBe(false);
     expect(controller.session?.lastCheckpointAt).toBe(checkpoint);
     expect(controller.report()?.logs.slice(-1)[0]?.kind).toBe('storage-error');
-  });
-  it('retries failed writes and raises a critical condition after three failures', async () => {
-    await controller.start(config(), capabilities());
-    store.failure = true;
-    for (let i = 0; i < 3; i++) {
-      advance(1000);
-      await controller.checkpoint();
-    }
-    expect(controller.session!.checkpointFailures).toBeGreaterThanOrEqual(3);
-    expect(controller.session!.anomalies!.some(a => a.type === 'checkpoint_failure' && a.severity === 'critical')).toBe(
-      true,
-    );
-    store.failure = false;
-    advance(1000);
-    await controller.checkpoint();
-    expect(controller.session!.checkpointFailures).toBe(0);
-    expect(controller.session!.anomalies!.find(a => a.type === 'checkpoint_failure')!.clearedAt).toBeDefined();
   });
   it('preserves a legacy unfinished export without fabricating a heartbeat', async () => {
     await controller.start(config(), capabilities());

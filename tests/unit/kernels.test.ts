@@ -27,8 +27,8 @@ describe('portable memory patterns', () => {
     expect(() => verifyRange(data, 0, data.length, 42, true)).toThrow('731');
   });
   it('uses unsigned deterministic random state', () => {
-    expect(nextRandom(42)).toBe(nextRandom(42));
-    expect(nextRandom(0xffffffff)).toBeGreaterThan(0);
+    expect(nextRandom(1)).toBe(270369);
+    expect(nextRandom(12345)).toBe(3336926330);
   });
 });
 describe('requested duty under timer clamping', () => {

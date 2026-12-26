@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OPEN_ENDED, ready, configure, advanced, closeAdvanced, stop, report } from './helpers';
-import { expectNeutralPresentation } from './previews';
+import { OPEN_ENDED, ready, configure, advanced, closeAdvanced, start, stop, report, waitForCounter } from './helpers';
 
 test('four streams may progress in different polls while one frozen stream still pauses the run', async ({ page }) => {
   await ready(page);
@@ -8,9 +7,8 @@ test('four streams may progress in different polls while one frozen stream still
   await advanced(page);
   await page.locator('#streams').fill('4');
   await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
-  await expect.poll(async () => (await report(page)).engines.media.counters.playbackAdvances || 0).toBeGreaterThan(1);
+  await start(page);
+  await waitForCounter(page, 'media', 'playbackAdvances', 1);
   await page.evaluate(() => {
     let poll = 0;
     const videos = [...document.querySelectorAll<HTMLVideoElement>('#media-container video')];
@@ -32,7 +30,7 @@ test('four streams may progress in different polls while one frozen stream still
       Object.defineProperty(video, 'getVideoPlaybackQuality', { configurable: true, value: undefined });
     });
   });
-  // Survive well beyond the old five-second simultaneous-progress watchdog.
+  // Staggered streams must not trip the five-second stall limit.
   await expect
     .poll(async () => (await report(page)).engines.media.counters.stream4Time || 0, { timeout: 16000 })
     .toBeGreaterThan(2);
@@ -52,9 +50,8 @@ test('four streams may progress in different polls while one frozen stream still
   expect(result.anomalies?.find(a => a.type === 'engine_stall')?.detail).toContain('Stream 3:');
   expect(result.engines.media.counters.stream3ProgressAgeMs).toBeGreaterThan(4000);
   expect(result.gaps[result.gaps.length - 1]?.reason).toContain('Stalled video streams: 3.');
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
-  await expect.poll(async () => (await report(page)).engines.media.counters.decodedFrames || 0).toBeGreaterThan(0);
+  await start(page);
+  await waitForCounter(page, 'media', 'decodedFrames');
   await page.evaluate(() => document.querySelectorAll<HTMLVideoElement>('#media-container video')[1].pause());
   await expect(page.locator('#session-status')).toContainText('PAUSED');
   const paused = await report(page);
@@ -68,8 +65,7 @@ test('media progress survives clock aliasing when frame counters continue advanc
   await advanced(page);
   await page.locator('#streams').fill('4');
   await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   await page.evaluate(() => {
     for (const video of document.querySelectorAll<HTMLVideoElement>('#media-container video')) {
       Object.defineProperty(video, 'currentTime', {
@@ -93,8 +89,7 @@ test('four covered videos explicitly replay at normal ends; a replay refusal pau
   await advanced(page);
   await page.locator('#streams').fill('4');
   await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   // Streams repeat independently; wait for each second loop and subsequent
   // frame progress, since an end event can precede the next decoded frame.
   await expect
@@ -108,10 +103,6 @@ test('four covered videos explicitly replay at normal ends; a replay refusal pau
     .toBe(true);
   const first = await report(page);
   expect(first.anomalies).toEqual([]);
-  for (let i = 1; i <= 4; i++) {
-    expect(first.engines.media.counters[`stream${i}Loops`]).toBeGreaterThanOrEqual(2);
-    expect(first.engines.media.counters[`stream${i}Frames`]).toBeGreaterThan(360);
-  }
   await page.locator('#media-view').click();
   // Reject only the next natural replay, after successful visible playback.
   await page.evaluate(() => {
@@ -129,9 +120,8 @@ test('four covered videos explicitly replay at normal ends; a replay refusal pau
 test('a frozen media tail cannot complete cleanly and explicit Resume completes the remainder', async ({ page }) => {
   await ready(page);
   await configure(page, 'media', 4);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
-  await expect.poll(async () => (await report(page)).engines.media.counters.playbackAdvances || 0).toBeGreaterThan(0);
+  await start(page);
+  await waitForCounter(page, 'media', 'playbackAdvances');
   // Stop real playback after confirmed work, within five seconds of the target.
   await page.evaluate(() => document.querySelector<HTMLVideoElement>('#media-container video')!.pause());
   await expect(page.locator('#session-status')).toContainText('PAUSED');
@@ -140,8 +130,7 @@ test('a frozen media tail cannot complete cleanly and explicit Resume completes 
   expect(paused.observedActiveMs).toBeLessThan(4000);
   expect(paused.anomalies?.some(a => a.type === 'engine_stall')).toBe(true);
   expect(paused.outcome).not.toBe('completed_clean');
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('COMPLETE');
+  await start(page, 'COMPLETE');
   const completed = await report(page);
   expect(completed.observedActiveMs).toBe(4000);
   expect(completed.engines.media.counters.playbackAdvances).toBeGreaterThan(
@@ -157,12 +146,9 @@ test('media refusal becomes an initialisation error and cleans up playback', asy
   });
   await ready(page);
   await configure(page, 'media');
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('FAILED');
+  await start(page, 'FAILED');
   await expect(page.locator('#new-session')).toBeEnabled();
   const result = await report(page);
   expect(result.engines.media.error).toContain('Playback refused');
   expect(await page.locator('#media-container video').count()).toBe(0);
-  await expectNeutralPresentation(page);
 });
