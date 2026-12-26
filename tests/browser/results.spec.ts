@@ -116,6 +116,9 @@ test('a new session keeps the chosen settings, clears preparation ticks and offe
 }) => {
   await ready(page);
   await configure(page, 'cpu', 2);
+  await advanced(page);
+  await page.locator('#duty').fill('55');
+  await closeAdvanced(page);
   await page.locator('#unattended-open').click();
   await page.locator('#ack-power').check();
   await page.keyboard.press('Escape');
@@ -124,9 +127,15 @@ test('a new session keeps the chosen settings, clears preparation ticks and offe
   await page.locator('#new-session').click();
   await expect(page.locator('#intensity')).toHaveValue('low');
   await expect(page.locator('#ack-power')).not.toBeChecked();
+  await page.locator('#unattended-open').click();
+  await page.locator('#ack-power').check();
+  await page.keyboard.press('Escape');
   await start(page, 'COMPLETE');
   await page.locator('#same-recipe').click();
+  // The tick is cleared in the same step as the recipe is applied.
+  await expect(page.locator('#ack-power')).not.toBeChecked();
   await expect(page.locator('#seconds')).toHaveValue('2');
+  await expect(page.locator('#duty')).toHaveValue('55');
   await expect(page.locator('#start')).toBeFocused();
 });
 

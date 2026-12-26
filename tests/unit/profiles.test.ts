@@ -97,6 +97,12 @@ describe('configuration safety', () => {
     expect(requestedEngines('compute')).toEqual(['cpu', 'gpu']);
     expect(() => validateConfig(config('compute'))).not.toThrow();
   });
+  it('rejects a profile name that is only inherited from Object', () => {
+    const profile = 'constructor' as RunConfig['profile'];
+    expect(() => validateConfig({ ...config(), profile, engines: requestedEngines(profile) })).toThrow(
+      'Unknown preset',
+    );
+  });
   it('rejects unsafe allocations and non-finite duration', () => {
     expect(() => validateConfig({ ...config(), durationMs: NaN })).toThrow('Duration');
     const run = config();

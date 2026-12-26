@@ -221,7 +221,7 @@ async function application(): Promise<void> {
   function applySettings(s: EngineConfig): void {
     for (const [id, v] of Object.entries({
       workers: s.workers,
-      duty: s.dutyCycle * 100,
+      duty: Math.round(s.dutyCycle * 100),
       resolution: s.resolution,
       complexity: s.complexity,
       passes: s.passes,
