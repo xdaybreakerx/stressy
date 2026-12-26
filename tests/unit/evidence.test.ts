@@ -10,7 +10,7 @@ import {
   outcome,
   rateChange,
 } from '../../src/evidence';
-import { canonical, sha256, recipe, parseRecipe, reportText } from '../../src/recipes';
+import { canonical, sha256, fingerprint, recipe, parseRecipe, reportText } from '../../src/recipes';
 import { retainedSessions } from '../../src/persistence';
 import { preset, requestedEngines } from '../../src/profiles';
 import type { HistoryRecord, RunConfig, Session } from '../../src/types';
@@ -204,6 +204,12 @@ describe('recipes and fingerprints', () => {
     await expect(parseRecipe(JSON.stringify({ schema: 'wrong' }))).rejects.toThrow('schema');
     const bad = { ...config, settings: { ...config.settings, memoryMiB: 1024 } };
     await expect(parseRecipe(JSON.stringify(recipe(bad, '0.1.0')))).rejects.toThrow('Memory');
+  });
+  it('fingerprints the resolved configuration with a stable hash', () => {
+    const { configHash, ...fields } = fingerprint(config, '0.1.0');
+    expect(fields).toMatchObject({ appVersion: '0.1.0', resolved: config.settings, seed: config.seed });
+    expect(configHash).toBe(createHash('sha256').update(canonical(fields)).digest('hex').slice(0, 12));
+    expect(fingerprint({ ...config, seed: config.seed + 1 }, '0.1.0').configHash).not.toBe(configHash);
   });
   it('opens recipes from preset versions 1 to 3 and keeps their recorded settings', async () => {
     const legacyConfigs: RunConfig[] = [

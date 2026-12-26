@@ -12,7 +12,7 @@ export class Timeline {
   ) {
     for (const canvas of canvases.values()) {
       canvas.addEventListener('pointerdown', event => {
-        if (!isLive(this.session)) return;
+        if (!this.session || isLive(this.session)) return;
         const x = event.clientX - canvas.getBoundingClientRect().left;
         this.drag = { from: x, canvas };
         canvas.setPointerCapture(event.pointerId);
