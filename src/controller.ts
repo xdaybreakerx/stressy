@@ -501,7 +501,8 @@ export class Controller {
     this.transitioning = true;
     this.pendingStartups++;
     const session = this.session;
-    // Media continues across phases. Preserve any pre-resume counter offset.
+    // Save totals as offsets for engines that restart in the next phase.
+    // Media keeps playing, so leave its offset unchanged.
     for (const id of session.effectiveEngines)
       if (id !== 'media') this.counterOffsets.set(id, { ...session.engines[id].counters });
     try {
