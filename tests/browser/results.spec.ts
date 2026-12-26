@@ -185,6 +185,26 @@ test('the anomaly clicked during a run is shown in the log, and focus survives t
   await expect(page.locator('#review-notes-home #notes')).toBeVisible();
 });
 
+test('opening Sessions twice at once lists each record once', async ({ page }) => {
+  await ready(page);
+  await configure(page, 'cpu', 2);
+  await start(page, 'COMPLETE');
+  await page.evaluate(() => {
+    // The storage estimate is read after the rows are added, so two reads mean both listings are done.
+    const estimate = navigator.storage.estimate.bind(navigator.storage);
+    Object.assign(window, { listings: 0 });
+    navigator.storage.estimate = () => {
+      (window as unknown as { listings: number }).listings++;
+      return estimate();
+    };
+    const open = document.querySelector<HTMLButtonElement>('#sessions-open')!;
+    open.click();
+    open.click();
+  });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { listings: number }).listings)).toBe(2);
+  await expect(page.locator('#session-list li')).toHaveCount(1);
+});
+
 test('dialogs name their action, show errors and keep focus after deleting', async ({ page }) => {
   await ready(page);
   for (let i = 0; i < 2; i++) {

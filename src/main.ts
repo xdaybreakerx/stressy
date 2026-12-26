@@ -1161,10 +1161,11 @@ async function application(): Promise<void> {
     });
   async function showSessions(): Promise<void> {
     const list = element('session-list');
-    list.replaceChildren();
     if (!(await ownership.occupied().catch(() => true))) await controller.recoverHistory();
     const records = await store.list(),
       legacy = await store.legacy();
+    // Cleared after the reads, so overlapping calls cannot both append.
+    list.replaceChildren();
     for (const record of records) {
       const li = document.createElement('li'),
         title = document.createElement('strong');
@@ -1260,6 +1261,7 @@ async function application(): Promise<void> {
     button('delete-all').disabled = isLive(controller.session) || otherTab;
     openDialog('sessions-dialog');
   }
+  button('timeline-reset').addEventListener('click', () => timeline.reset());
   button('sessions-open').addEventListener('click', () => {
     void showSessions().catch(e => showError(`Cannot read local history: ${errorText(e)}`));
   });

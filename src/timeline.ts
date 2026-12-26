@@ -137,7 +137,8 @@ export class Timeline {
         ctx.lineTo(x + 4, 8);
         ctx.fill();
       }
-      ctx.strokeStyle = style.getPropertyValue('--state-info');
+      ctx.strokeStyle = ctx.fillStyle = style.getPropertyValue('--state-info');
+      ctx.font = '12px sans-serif';
       for (const mark of session.marks || []) {
         const x = ((mark.t - start) / span) * width;
         ctx.beginPath();
@@ -157,7 +158,6 @@ export class Timeline {
       }
       // Top-right, clear of the lane label and the plotted rate near the baseline.
       ctx.fillStyle = style.getPropertyValue('--muted');
-      ctx.font = '12px sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(baseline ? '100%' : RATE_UNITS[id], width - 6, 12);
       ctx.textAlign = 'left';
