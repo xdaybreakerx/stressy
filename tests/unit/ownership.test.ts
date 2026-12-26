@@ -134,6 +134,25 @@ describe('advisory screen wake lock', () => {
     ]);
   });
 
+  it('does not report a loss when it replaces a held lock with a new one', async () => {
+    const lock = wakeLock(),
+      first = new Sentinel();
+    const acquiring = lock.acquire();
+    await flush();
+    requests[0](first);
+    await acquiring;
+    const reacquiring = lock.acquire();
+    await flush();
+    requests[1](new Sentinel());
+    await reacquiring;
+    expect(first.released).toBe(true);
+    expect(changes).toEqual([
+      [true, false],
+      [true, false],
+    ]);
+    expect(statuses).not.toContain('Screen wake lock released. Check sleep settings before unattended use.');
+  });
+
   it('corrects the acquired message on release and says nothing when none is held', async () => {
     const lock = wakeLock(),
       sentinel = new Sentinel();
