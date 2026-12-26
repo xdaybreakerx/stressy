@@ -13,6 +13,7 @@ import {
 import { canonical, sha256, fingerprint, recipe, parseRecipe, reportText } from '../../src/recipes';
 import { retainedSessions } from '../../src/persistence';
 import { preset, requestedEngines } from '../../src/profiles';
+import { slowdownNote } from '../../src/session-view';
 import type { HistoryRecord, RunConfig, Session } from '../../src/types';
 const config: RunConfig = {
   profile: 'cpu',
@@ -115,6 +116,17 @@ describe('bounded evidence', () => {
     sampled(() => 100, 21010000, 22000000, s, sampler);
     expect(s.anomalies![0].clearedAt).toBeDefined();
     expect(s.logs.map(l => l.kind)).toEqual(['rate-drop', 'rate-drop', 'anomaly-cleared']);
+  });
+  it('leaves a run of exactly 15 minutes unchecked and forms a baseline only beyond it', () => {
+    const s = session(),
+      sampler = new EvidenceSampler();
+    sampler.checkpoint(s, 0, true, false);
+    sampled(() => 100, 10000, 900000, s, sampler);
+    expect(s.evidence!.baselines).toEqual({});
+    expect(slowdownNote({ ...s, status: 'completed' })).toBe('slowdown check not run (needs over 15 min)');
+    sampled(() => 100, 910000, 910000, s, sampler);
+    expect(s.evidence!.baselines.Sustained.cpu).toBe(100);
+    expect(slowdownNote({ ...s, status: 'completed' })).toBe('');
   });
   it('evicts the oldest warning before any critical anomaly and counts evictions', () => {
     const s = session();
