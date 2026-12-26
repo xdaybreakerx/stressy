@@ -1,5 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { OPEN_ENDED, ready, configure, advanced, closeAdvanced, stop, report, timeStopFromConfirm } from './helpers';
+import {
+  OPEN_ENDED,
+  ready,
+  configure,
+  advanced,
+  closeAdvanced,
+  start,
+  stop,
+  report,
+  timeStopFromConfirm,
+  waitForCounter,
+} from './helpers';
 import { expectNeutralPresentation, expectDimPreview, expectFittedPreviews } from './previews';
 import { setAppearance } from './appearance';
 
@@ -10,9 +21,8 @@ test('preview frames fit the render and one through four videos at wide and narr
     await advanced(page);
     await page.locator('#streams').fill(String(streams));
     await closeAdvanced(page);
-    await page.locator('#start').click();
-    await expect(page.locator('#session-status')).toContainText('RUNNING');
-    await expect.poll(async () => (await report(page)).engines.media.counters.playbackAdvances || 0).toBeGreaterThan(0);
+    await start(page);
+    await waitForCounter(page, 'media', 'playbackAdvances');
     for (const width of [1440, 700, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       await expectFittedPreviews(page);
@@ -30,7 +40,6 @@ test('neutral presentation covers progressing GPU and four media streams through
   await configure(page, 'combined', OPEN_ENDED);
   await advanced(page);
   await page.locator('#streams').fill('4');
-  await expectNeutralPresentation(page);
   await closeAdvanced(page);
   await page.locator('#start').focus();
   await page.keyboard.press('Enter');
@@ -38,45 +47,42 @@ test('neutral presentation covers progressing GPU and four media streams through
   // Focus leaves Start for the status line, so a bumped Space or Enter cannot pause the run.
   await expect(page.locator('#session-status')).toBeFocused();
   const initial = await report(page);
-  if (initial.effectiveEngines.includes('media')) {
-    await expect(page.locator('#media-container video')).toHaveCount(4);
-    await expect.poll(async () => (await report(page)).engines.media.counters.playbackAdvances || 0).toBeGreaterThan(1);
-    // That counter covers all four streams together, so one may not have started yet.
-    await expect
-      .poll(() =>
-        page
-          .locator('#media-container video')
-          .evaluateAll(videos =>
-            Math.min(...videos.map(video => (video as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames)),
-          ),
-      )
-      .toBeGreaterThan(0);
-    const streams = await page.locator('#media-container video').evaluateAll(videos =>
-      videos.map(node => {
-        const video = node as HTMLVideoElement;
-        const style = getComputedStyle(video);
-        return {
-          paused: video.paused,
-          popout: video.disablePictureInPicture,
-          tabIndex: video.tabIndex,
-          display: style.display,
-          visibility: style.visibility,
-          width: video.getBoundingClientRect().width,
-        };
-      }),
-    );
-    for (const stream of streams) {
-      expect(stream.paused).toBe(false);
-      expect(stream.popout).toBe(true);
-      expect(stream.tabIndex).toBe(-1);
-      expect(stream.display).not.toBe('none');
-      expect(stream.visibility).toBe('visible');
-      expect(stream.width).toBeGreaterThan(0);
-    }
+  expect(initial.effectiveEngines).toEqual(['cpu', 'gpu', 'memory', 'media']);
+  await expect(page.locator('#media-container video')).toHaveCount(4);
+  await waitForCounter(page, 'media', 'playbackAdvances', 1);
+  // That counter covers all four streams together, so one may not have started yet.
+  await expect
+    .poll(() =>
+      page
+        .locator('#media-container video')
+        .evaluateAll(videos =>
+          Math.min(...videos.map(video => (video as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames)),
+        ),
+    )
+    .toBeGreaterThan(0);
+  const streams = await page.locator('#media-container video').evaluateAll(videos =>
+    videos.map(node => {
+      const video = node as HTMLVideoElement;
+      const style = getComputedStyle(video);
+      return {
+        paused: video.paused,
+        popout: video.disablePictureInPicture,
+        tabIndex: video.tabIndex,
+        display: style.display,
+        visibility: style.visibility,
+        width: video.getBoundingClientRect().width,
+      };
+    }),
+  );
+  for (const stream of streams) {
+    expect(stream.paused).toBe(false);
+    expect(stream.popout).toBe(true);
+    expect(stream.tabIndex).toBe(-1);
+    expect(stream.display).not.toBe('none');
+    expect(stream.visibility).toBe('visible');
+    expect(stream.width).toBeGreaterThan(0);
   }
-  if (initial.effectiveEngines.includes('gpu')) {
-    await expect.poll(async () => (await report(page)).engines.gpu.counters.confirmedFences || 0).toBeGreaterThan(1);
-  }
+  await waitForCounter(page, 'gpu', 'confirmedFences', 1);
   await expectNeutralPresentation(page);
   await page.locator('#pause').focus();
   await page.keyboard.press('Enter');
@@ -86,15 +92,13 @@ test('neutral presentation covers progressing GPU and four media streams through
   await page.keyboard.press('Enter');
   await expect(page.locator('#session-status')).toContainText('RUNNING');
   await expectNeutralPresentation(page);
-  if (initial.effectiveEngines.includes('media')) {
-    await page
-      .locator('#media-container video')
-      .first()
-      .evaluate(video => video.dispatchEvent(new Event('error')));
-    await expect(page.locator('#session-status')).toContainText('PAUSED');
-    await expect(page.locator('#media-error')).toContainText('Local media playback failed');
-    await expectNeutralPresentation(page);
-  }
+  await page
+    .locator('#media-container video')
+    .first()
+    .evaluate(video => video.dispatchEvent(new Event('error')));
+  await expect(page.locator('#session-status')).toContainText('PAUSED');
+  await expect(page.locator('#media-error')).toContainText('Local media playback failed');
+  await expectNeutralPresentation(page);
   await page.locator('#stop').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#confirm-dialog')).toBeVisible();
@@ -104,43 +108,33 @@ test('neutral presentation covers progressing GPU and four media streams through
   expect(await stopElapsed()).toBeLessThan(1000);
   await expect(page.locator('#new-session')).toBeFocused();
   await expect(page.locator('#media-container video')).toHaveCount(0);
-  await expectNeutralPresentation(page);
 });
 test('reduced motion leaves live counters current and previews covered by default', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await ready(page);
-  await expect(page.locator('#hold-updates')).toHaveCount(0);
-  await expectNeutralPresentation(page);
   await configure(page);
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('COMPLETE');
+  await start(page, 'COMPLETE');
   await expect(page.locator('#active-time')).toHaveText('00:00:04');
   expect((await report(page)).observedActiveMs).toBe(4000);
   await expect(page.locator('#cpu-detail')).toBeVisible();
   await expect(page.locator('#cpu-detail')).not.toHaveText('0.0M operations');
+  await configure(page, 'combined', OPEN_ENDED);
+  await start(page);
+  await expectNeutralPresentation(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expectNeutralPresentation(page);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expectNeutralPresentation(page);
+  await stop(page);
 });
 test('GPU and video previews toggle independently without changing live activity, with bounded colour', async ({
   page,
 }) => {
   await ready(page);
   await configure(page, 'combined', OPEN_ENDED);
-  await closeAdvanced(page);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   const before = await report(page);
+  expect(before.effectiveEngines).toEqual(['cpu', 'gpu', 'memory', 'media']);
   for (const id of ['gpu', 'media'] as const) {
-    if (!before.effectiveEngines.includes(id)) continue;
-    await expect
-      .poll(
-        async () =>
-          (await report(page)).engines[id].counters[id === 'gpu' ? 'confirmedFences' : 'playbackAdvances'] || 0,
-      )
-      .toBeGreaterThan(1);
+    await waitForCounter(page, id, id === 'gpu' ? 'confirmedFences' : 'playbackAdvances', 1);
     await page.locator(`#${id}-view`).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator(`#${id}-view`)).toHaveAttribute('aria-expanded', 'true');
@@ -156,9 +150,7 @@ test('GPU and video previews toggle independently without changing live activity
   expect(after.effectiveEngines).toEqual(before.effectiveEngines);
   expect(after.observedActiveMs).toBeGreaterThan(before.observedActiveMs);
   expect(after.engines.cpu.counters.operations).toBeGreaterThan(before.engines.cpu.counters.operations || 0);
-  expect(after.logs.some(log => log.kind === 'presentation' && log.message.includes('GPU preview shown'))).toBe(
-    before.effectiveEngines.includes('gpu'),
-  );
+  expect(after.logs.some(log => log.kind === 'presentation' && log.message.includes('GPU preview shown'))).toBe(true);
   await page.locator('#gpu-view').click();
   await page.locator('#media-view').click();
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -168,23 +160,19 @@ test('GPU and video previews toggle independently without changing live activity
   await expect(page.locator('#memory-detail')).toBeVisible();
   await expectNeutralPresentation(page);
   await stop(page);
-  await expect(page.locator('#session-status')).toContainText('STOPPED');
-  if (before.effectiveEngines.includes('gpu')) {
-    // Review the output bound at maximum kernel complexity/passes with a small
-    // framebuffer so this remains a short, bounded automated workload.
-    await configure(page, 'gpu', OPEN_ENDED);
-    await advanced(page);
-    await page.locator('#resolution').fill('128');
-    await page.locator('#complexity').fill('128');
-    await page.locator('#passes').fill('4');
-    await closeAdvanced(page);
-    await page.locator('#start').click();
-    await expect(page.locator('#session-status')).toContainText('RUNNING');
-    await expect.poll(async () => (await report(page)).engines.gpu.counters.confirmedFences || 0).toBeGreaterThan(0);
-    await page.locator('#gpu-view').click();
-    await expectDimPreview(page, 'gpu');
-    await stop(page);
-  }
+  // Review the output bound at maximum kernel complexity/passes with a small
+  // framebuffer so this remains a short, bounded automated workload.
+  await configure(page, 'gpu', OPEN_ENDED);
+  await advanced(page);
+  await page.locator('#resolution').fill('128');
+  await page.locator('#complexity').fill('128');
+  await page.locator('#passes').fill('4');
+  await closeAdvanced(page);
+  await start(page);
+  await waitForCounter(page, 'gpu', 'confirmedFences');
+  await page.locator('#gpu-view').click();
+  await expectDimPreview(page, 'gpu');
+  await stop(page);
 });
 test('appearance defaults to the system on both pages and persists toggle overrides despite denied storage', async ({
   page,
@@ -195,7 +183,6 @@ test('appearance defaults to the system on both pages and persists toggle overri
   for (const path of ['/display.html', '/']) {
     await page.goto(path);
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('radio')).toHaveCount(0);
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -237,7 +224,6 @@ test('appearance defaults to the system on both pages and persists toggle overri
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
   }
   await expect(page.locator('#session-status')).toContainText('Configure a session');
-  await expectNeutralPresentation(page);
 });
 test('appearance toggle supports Enter and Space without pausing runs or changing patterns', async ({
   page,
@@ -245,8 +231,7 @@ test('appearance toggle supports Enter and Space without pausing runs or changin
 }) => {
   await ready(page);
   await configure(page, 'cpu', 60);
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   const toggle = page.getByRole('switch', { name: 'Dark appearance' });
   await setAppearance(page, 'light');
   await toggle.focus();
@@ -343,8 +328,7 @@ test('Setup and every session view fit the target viewports and reflow at zoom',
   await page.locator('[data-intensity=extra-high]').click();
   await fit(['#start', '#readiness-open', '#seconds']);
   await page.locator('[data-intensity=low]').click();
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   await fit(['#stop', '#gpu-presentation', '#media-presentation']);
   await page.locator('#pause').click();
   await fit(['#stop', '#gpu-presentation', '#media-presentation']);

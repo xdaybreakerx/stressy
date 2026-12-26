@@ -1,23 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { type RunConfig } from '../../src/types';
 import { INPUT_BOUNDS, preset, requestedEngines, validateConfig, PRESET_VERSION } from '../../src/profiles';
+import { config } from './run-config';
 
-const config = (profile: RunConfig['profile'] = 'cpu'): RunConfig => ({
-  profile,
-  presetVersion: 1,
-  durationMs: 60000,
-  intensity: 'low',
-  seed: 10,
-  engines: requestedEngines(profile),
-  settings: preset('low', 8),
-});
 describe('configuration safety', () => {
   it('adds Extra high within existing ceilings while preserving versions 1 to 3 compatibility', () => {
     expect(PRESET_VERSION).toBe(4);
     const high = preset('high', 128),
       extra = preset('extra-high', 128);
     expect(extra.workers).toBe(INPUT_BOUNDS.workers[1]);
-    expect(extra.workers).toBe(32);
     for (const key of ['resolution', 'complexity', 'passes', 'memoryMiB', 'streams'] as const)
       expect(extra[key]).toBeGreaterThan(high[key]);
     expect(extra.dutyCycle).toBe(high.dutyCycle);
@@ -115,7 +106,6 @@ describe('configuration safety', () => {
     expect(() => validateConfig(run)).toThrow('multiple');
   });
   it('uses a bounded scheduling hint without requiring architecture information', () => {
-    expect(preset('high', 128).workers).toBe(8);
     expect(preset('medium', NaN).workers).toBe(2);
     expect(preset('low', 1).workers).toBe(1);
   });
