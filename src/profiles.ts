@@ -62,7 +62,7 @@ export function validateConfig(config: RunConfig): void {
   };
   const intensities = config.presetVersion === 1 ? ['low', 'medium', 'high'] : ['low', 'medium', 'high', 'extra-high'];
   if (
-    !(config.profile in PROFILE_LABELS) ||
+    !Object.keys(PROFILE_LABELS).includes(config.profile) ||
     !intensities.includes(config.intensity) ||
     ![1, 2, 3, 4].includes(config.presetVersion)
   )

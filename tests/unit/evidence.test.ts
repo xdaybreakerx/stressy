@@ -272,6 +272,15 @@ describe('bounded reports', () => {
     expect(report).toContain(`build recorded-build; serving mode ${label}`);
     expect(JSON.stringify(s)).toBe(before);
   });
+  it('reports CPU duty as a whole percent', () => {
+    const s = {
+      ...session(),
+      config: { ...config, settings: { ...config.settings, dutyCycle: 0.55 } },
+      wallDurationMs: 0,
+      gaps: [],
+    } as Session;
+    expect(reportText(s)).toContain(' 55% duty,');
+  });
   it('uses recorded outcomes and rates and keeps the report bounded despite long notes', () => {
     const s = {
       ...session(),
