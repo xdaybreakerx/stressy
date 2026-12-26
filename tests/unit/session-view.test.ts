@@ -145,6 +145,11 @@ describe('engine rows', () => {
     s.engines.cpu.status = 'paused';
     expect(engineRow(s, 'cpu', false)).toMatchObject({ rate: ['—', ''], delta: '—' });
   });
+  it('shows the recorded reason for an omitted engine in an old session', () => {
+    const s = session({ omissions: { gpu: 'WebGL2 unavailable' } });
+    s.engines.gpu.status = 'omitted';
+    expect(engineRow(s, 'gpu', false).error).toBe('WebGL2 unavailable');
+  });
   it('drops the Error: prefix', () => {
     const s = session();
     s.engines.cpu.error = 'Error: worker crashed';

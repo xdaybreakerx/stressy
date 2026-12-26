@@ -137,6 +137,7 @@ describe('advisory screen wake lock', () => {
   it('corrects the acquired message on release and says nothing when none is held', async () => {
     const lock = wakeLock(),
       sentinel = new Sentinel();
+    const release = vi.spyOn(sentinel, 'release');
     lock.release();
     expect(statuses).toEqual([]);
     const acquiring = lock.acquire();
@@ -145,6 +146,7 @@ describe('advisory screen wake lock', () => {
     await acquiring;
     lock.release();
     lock.release();
+    expect(release).toHaveBeenCalledTimes(1);
     expect(statuses).toEqual([
       'Screen wake lock acquired; uninterrupted execution is not guaranteed.',
       'Screen wake lock released.',
