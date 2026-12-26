@@ -1,4 +1,4 @@
-import { ENGINE_IDS, type Capabilities, type Engine } from './types';
+import { type Capabilities, type Engine } from './types';
 import type { SessionStore } from './persistence';
 
 export async function detectCapabilities(engines: Engine[], storage: SessionStore): Promise<Capabilities> {
@@ -17,8 +17,6 @@ export async function detectCapabilities(engines: Engine[], storage: SessionStor
     result[engines[index].id] =
       probe.status === 'fulfilled' ? probe.value : { available: false, reason: String(probe.reason) };
   });
-  for (const id of ENGINE_IDS)
-    if (!engines.some(engine => engine.id === id)) result[id] = { available: false, reason: 'Engine not installed.' };
   try {
     await storage.probe();
     result.storage = { available: true, reason: 'IndexedDB write/read verified. Storage may still be evicted.' };

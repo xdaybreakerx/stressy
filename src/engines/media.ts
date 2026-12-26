@@ -122,7 +122,7 @@ export class MediaEngine extends BaseEngine {
     clearInterval(this.interval);
     for (const video of this.videos) video.pause();
   }
-  async resume(): Promise<void> {
+  private async resume(): Promise<void> {
     // Call play() synchronously for every element while the Start/Resume gesture is
     // still active. Loading and CPU/GPU setup may finish asynchronously afterwards.
     const plays = this.videos.map(video => video.play());

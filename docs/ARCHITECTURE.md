@@ -6,17 +6,7 @@ How Stressy works and where its limits are.
 
 Stressy is a static TypeScript page built by Vite. It has no framework, backend or runtime dependency. Two HTML pages share a header and theme: the main app and display inspection.
 
-| Part | Files | Job |
-|---|---|---|
-| Engines | `src/engines/`, `src/workers/` | Do the work and report progress |
-| Controller | `src/controller.ts` | Session state, phases, active time, pauses, supervision |
-| Evidence | `src/evidence.ts` | Samples, baselines, anomalies, outcome |
-| Storage | `src/persistence.ts`, `src/ownership.ts` | IndexedDB records, one running tab at a time |
-| Settings | `src/profiles.ts`, `src/recipes.ts` | Presets, bounds, recipes, fingerprint, text report |
-| Wording | `src/session-view.ts` | One pure source for status, band colour, tab title, alerts and channel rows |
-| Interface | `src/main.ts`, `src/presentation.ts`, `src/timeline.ts` | Setup, Run, Review, help, charts |
-| Offline | `src/offline.ts`, `scripts/build-sw.mjs` | Whole-build cache and video byte ranges |
-| Display page | `display.html`, `src/display.ts` | Static patterns. Starts no workload |
+Files and their jobs are in the [code map](../AGENTS.md#code-map). The display page shows static patterns and starts no workload.
 
 An engine provides `probe`, `start`, `pause`, `stop`, `dispose` and events. CPU and memory run in workers. GPU submission and video run on the main thread. Every event carries a session ID, so late messages from an old session are ignored. Dynamic and Endurance are controller phases, not engines.
 

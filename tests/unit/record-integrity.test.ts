@@ -1,8 +1,8 @@
 // Long and faulty runs through the controller: the record must neither claim a clean
 // result that did not happen nor push out its own evidence.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Controller, isLive } from '../../src/controller';
-import { gapDuration, outcome, RATE_KEYS, rateChange } from '../../src/evidence';
+import { Controller } from '../../src/controller';
+import { gapDuration, isLive, outcome, RATE_KEYS, rateChange } from '../../src/evidence';
 import type { SessionStore } from '../../src/persistence';
 import { preset, requestedEngines } from '../../src/profiles';
 import {
@@ -559,7 +559,7 @@ describe('record integrity', () => {
       await controller.stop();
       store.rows = [row('orphan', 'running'), row('finished', 'stopped'), row('current', 'running')];
       if (when === 'restore') await controller.restore();
-      else await controller.start(config('cpu', HOUR), capabilities(), false, { id: 'current' });
+      else await controller.start(config('cpu', HOUR), capabilities(), { id: 'current' });
       await flush();
       expect(store.rows.map(r => r.status)).toEqual([
         'interrupted',

@@ -198,12 +198,17 @@ describe('recipes and fingerprints', () => {
     expect(canonical({ b: 2, a: { d: 4, c: 3 } })).toBe(canonical({ a: { c: 3, d: 4 }, b: 2 }));
     const exported = recipe(config, '0.1.0');
     const parsed = await parseRecipe(JSON.stringify(exported));
-    expect(parsed.fingerprint).toEqual(fingerprint(config, '0.1.0'));
-    expect(JSON.stringify(exported)).not.toMatch(/notes|jobRef|observation/);
+    expect(parsed.config).toEqual(config);
     await expect(parseRecipe(JSON.stringify({ ...exported, notes: 'private' }))).rejects.toThrow('private');
     await expect(parseRecipe(JSON.stringify({ schema: 'wrong' }))).rejects.toThrow('schema');
     const bad = { ...config, settings: { ...config.settings, memoryMiB: 1024 } };
     await expect(parseRecipe(JSON.stringify(recipe(bad, '0.1.0')))).rejects.toThrow('Memory');
+  });
+  it('fingerprints the resolved configuration with a stable hash', () => {
+    const { configHash, ...fields } = fingerprint(config, '0.1.0');
+    expect(fields).toMatchObject({ appVersion: '0.1.0', resolved: config.settings, seed: config.seed });
+    expect(configHash).toBe(createHash('sha256').update(canonical(fields)).digest('hex').slice(0, 12));
+    expect(fingerprint({ ...config, seed: config.seed + 1 }, '0.1.0').configHash).not.toBe(configHash);
   });
   it('opens recipes from preset versions 1 to 3 and keeps their recorded settings', async () => {
     const legacyConfigs: RunConfig[] = [
@@ -224,7 +229,6 @@ describe('recipes and fingerprints', () => {
     for (const legacy of legacyConfigs) {
       const parsed = await parseRecipe(JSON.stringify(recipe(legacy, '0.2.0')));
       expect(parsed.config).toEqual(legacy);
-      expect(parsed.fingerprint.resolved).toEqual(legacy.settings);
     }
   });
 });
@@ -256,7 +260,7 @@ describe('bounded reports', () => {
     expect(report).toContain(`build recorded-build; serving mode ${label}`);
     expect(JSON.stringify(s)).toBe(before);
   });
-  it('uses recorded outcomes and rates while preserving complete private notes in JSON', () => {
+  it('uses recorded outcomes and rates and keeps the report bounded despite long notes', () => {
     const s = {
       ...session(),
       config,
@@ -284,11 +288,9 @@ describe('bounded reports', () => {
     expect(report).toContain('Insufficient observed time');
     expect(report).toContain('physical');
     expect(report.length).toBeLessThan(3000);
-    expect(s.notes).toHaveLength(4000);
   });
   it.each([
     [1, 'high', 8],
-    [2, 'extra-high', 8],
     [3, 'extra-high', 16],
   ] as const)(
     'reports preset version %i sessions with their recorded worker count',

@@ -194,7 +194,10 @@ export class GpuEngine extends BaseEngine {
     this.r = resources(this.gl, config.resolution);
     this.graphics = graphicsName(this.gl);
     this.frames = this.draws = this.confirmations = 0;
-    await this.resume();
+    if (this.gl.isContextLost()) throw new Error('GPU context has not restored.');
+    this.running = true;
+    this.lastReport = performance.now();
+    this.frame = requestAnimationFrame(this.tick);
   }
   private tick = (now: number): void => {
     if (!this.running || !this.gl || !this.r || !this.config) return;
@@ -212,10 +215,9 @@ export class GpuEngine extends BaseEngine {
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
       gl.blitFramebuffer(0, 0, size, size, 0, 0, size, size, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       this.frames++;
-      if (this.fence && gl.clientWaitSync(this.fence, 0, 0) === gl.WAIT_FAILED)
-        throw new Error('GPU completion fence failed.');
       if (this.fence) {
         const status = gl.clientWaitSync(this.fence, 0, 0);
+        if (status === gl.WAIT_FAILED) throw new Error('GPU completion fence failed.');
         if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
           gl.deleteSync(this.fence);
           this.fence = null;
@@ -239,13 +241,6 @@ export class GpuEngine extends BaseEngine {
   pause(): void {
     this.running = false;
     cancelAnimationFrame(this.frame);
-  }
-  async resume(): Promise<void> {
-    if (!this.gl || !this.r || !this.config || this.gl.isContextLost())
-      throw new Error('GPU context has not restored.');
-    this.running = true;
-    this.lastReport = performance.now();
-    this.frame = requestAnimationFrame(this.tick);
   }
   async stop(): Promise<void> {
     this.dispose();

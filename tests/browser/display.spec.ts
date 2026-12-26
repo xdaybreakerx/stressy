@@ -2,7 +2,7 @@ import { setAppearance } from './appearance';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { testOrigin } from './origin';
-import { OPEN_ENDED } from './helpers';
+import { configure, OPEN_ENDED, start } from './helpers';
 
 async function ready(page: Page) {
   await page.goto('/display.html');
@@ -261,12 +261,8 @@ test('display entry never navigates a live run and commits Review annotations be
   await page.goto('/');
   await expect(page.locator('#session-status')).toContainText('Configure a session');
   await expect(page.locator('#display-open')).toBeVisible();
-  await page.locator('#profile').selectOption('cpu');
-  await page.locator('[data-intensity=low]').click();
-  await page.locator('[data-duration=custom]').click();
-  await page.locator('#seconds').fill(String(OPEN_ENDED));
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await configure(page, 'cpu', OPEN_ENDED);
+  await start(page);
   await expect(page.locator('#display-open')).toBeHidden();
   await page.locator('#pause').click();
   await expect(page.locator('#display-open')).toBeHidden();
@@ -437,7 +433,7 @@ test('native full screen exposes only one compact footer and preserves direct pa
   const control = page.locator('#display-fullscreen');
   if (await control.isDisabled()) {
     await expect(control).toHaveText('Full screen unavailable');
-    return;
+    test.skip(true, 'Native full screen is unavailable in this browser.');
   }
   // Entering from covered is an explicit request to show the selected pattern.
   await control.click();
@@ -450,7 +446,7 @@ test('native full screen exposes only one compact footer and preserves direct pa
     .toBe(true);
   if (await page.locator('#display-fullscreen-error').isVisible()) {
     await show(page);
-    return;
+    test.skip(true, 'This browser refused native full screen.');
   }
   await expect(page.locator('#display-surface')).toHaveAttribute('data-covered', 'false');
   await expect(page.locator('#display-fullscreen-next')).toBeFocused();

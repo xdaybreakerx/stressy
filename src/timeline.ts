@@ -1,4 +1,4 @@
-import { RATE_UNITS } from './evidence';
+import { RATE_UNITS, isLive } from './evidence';
 import type { EngineId, Session } from './types';
 export class Timeline {
   private window?: [number, number];
@@ -12,7 +12,7 @@ export class Timeline {
   ) {
     for (const canvas of canvases.values()) {
       canvas.addEventListener('pointerdown', event => {
-        if (!this.session || ['running', 'paused', 'initialising'].includes(this.session.status)) return;
+        if (!this.session || isLive(this.session)) return;
         const x = event.clientX - canvas.getBoundingClientRect().left;
         this.drag = { from: x, canvas };
         canvas.setPointerCapture(event.pointerId);

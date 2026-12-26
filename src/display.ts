@@ -133,17 +133,12 @@ document.addEventListener('webkitfullscreenchange', fullscreenChanged);
 async function leaveFullscreen(): Promise<void> {
   if (activeFullscreen()) await exitFullscreen?.call(document);
 }
-function changeFullscreen(): void {
+async function changeFullscreen(): Promise<void> {
   const error = element('display-fullscreen-error');
   error.hidden = true;
   // Call while user activation is live, before awaiting any work.
   try {
-    const operation = activeFullscreen() ? exitFullscreen!.call(document) : requestFullscreen!.call(page);
-    void Promise.resolve(operation).catch(() => {
-      error.textContent =
-        'Full screen could not be changed. Continue in this window or use the browser’s full screen control.';
-      error.hidden = false;
-    });
+    await (activeFullscreen() ? exitFullscreen!.call(document) : requestFullscreen!.call(page));
   } catch {
     error.textContent =
       'Full screen could not be changed. Continue in this window or use the browser’s full screen control.';

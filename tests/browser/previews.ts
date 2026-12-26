@@ -2,8 +2,9 @@
 import { expect, type Page } from '@playwright/test';
 
 export async function expectNeutralPresentation(page: Page) {
-  for (const surface of await page.locator('.workload-presentation').all()) {
-    if (!(await surface.isVisible())) continue;
+  const surfaces = await page.locator('.workload-presentation:visible').all();
+  expect(surfaces.length, 'a visible preview surface to check').toBeGreaterThan(0);
+  for (const surface of surfaces) {
     const png = (await surface.screenshot()).toString('base64');
     const result = await surface.evaluate(async (node, png) => {
       const cover = node.querySelector<HTMLElement>('.workload-cover')!;

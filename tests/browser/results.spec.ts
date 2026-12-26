@@ -165,8 +165,7 @@ test('the anomaly clicked during a run is shown in the log, and focus survives t
   await configure(page, 'memory', 6);
   await start(page);
   await page.evaluate(() => (window as any).failMemory());
-  await page.locator('#start').click();
-  await expect(page.locator('#session-status')).toContainText('RUNNING');
+  await start(page);
   await page.locator('#anomaly-list button').first().click();
   await expect(page.locator('#log-anomaly-detail')).toContainText('verification failure');
   await page.locator('#notes').focus();
