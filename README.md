@@ -60,7 +60,7 @@ npm run build && npm run preview   # production build, with offline support
 Run the tests:
 
 ```sh
-npx playwright install chromium webkit
+npx playwright install chromium firefox webkit
 npm run check
 ```
 
