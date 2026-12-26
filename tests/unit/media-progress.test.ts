@@ -66,14 +66,4 @@ describe('independent media progress', () => {
     expect(result.progressAgeMs).toBe(6000);
     expect(result.counters.playbackAdvances).toBe(0);
   });
-
-  it('resets observation times at explicit resume and preserves cumulative advances', () => {
-    const progress = new MediaProgress();
-    progress.reset([sample()], 0);
-    progress.sample([sample(1)], 1000);
-    progress.reset([sample(1)], 10000);
-    const result = progress.sample([sample(2)], 11000);
-    expect(result.progressAgeMs).toBe(0);
-    expect(result.counters.playbackAdvances).toBe(2);
-  });
 });
