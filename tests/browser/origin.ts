@@ -6,7 +6,9 @@ import { createServer as createViteServer } from 'vite';
 
 // An isolated origin can actually be shut down, avoiding Playwright WebKit's
 // offline-emulation bug (microsoft/playwright#42775) without skipping coverage.
-export async function testOrigin(): Promise<{ url: string; updateWorker(): void; stop(): Promise<void> }> {
+export async function testOrigin(
+  rewrite?: (pathname: string, body: NonSharedBuffer) => NonSharedBuffer,
+): Promise<{ url: string; updateWorker(): void; stop(): Promise<void> }> {
   const root = resolve('dist');
   const types: Record<string, string> = {
     html: 'text/html',
@@ -29,6 +31,7 @@ export async function testOrigin(): Promise<{ url: string; updateWorker(): void;
       let body = await readFile(path);
       if (updatedWorker && pathname === '/sw.js')
         body = Buffer.from(body.toString().replace(/const BUILD = "([^"]+)";/, 'const BUILD = "$1-next";'));
+      if (rewrite) body = rewrite(pathname === '/' ? '/index.html' : pathname, body);
       response.writeHead(200, {
         'Content-Type': types[path.split('.').pop()!] || 'application/octet-stream',
         'Cache-Control': 'no-store',
