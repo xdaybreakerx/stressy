@@ -3,25 +3,40 @@ export async function prepareOffline(): Promise<string> {
   if (!('serviceWorker' in navigator) || !isSecureContext)
     throw new Error('Offline caching requires HTTPS or localhost and service workers.');
   const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+  let readyTimeout: ReturnType<typeof setTimeout> | undefined;
   const ready = await Promise.race([
     navigator.serviceWorker.ready,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Offline cache installation timed out.')), 20000),
-    ),
-  ]);
+    new Promise<never>((_, reject) => {
+      readyTimeout = setTimeout(() => reject(new Error('Offline cache installation timed out.')), 20000);
+    }),
+  ]).finally(() => clearTimeout(readyTimeout));
   const worker = ready.active || registration.active;
   if (!worker) throw new Error('Offline worker is not active.');
   const result = await new Promise<{ ready: boolean; buildId: string }>((resolve, reject) => {
     const channel = new MessageChannel();
-    const timeout = setTimeout(() => reject(new Error('Offline cache verification timed out.')), 5000);
-    channel.port1.onmessage = event => {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const cleanup = (closePort2 = false) => {
       clearTimeout(timeout);
+      channel.port1.onmessage = null;
       channel.port1.close();
+      if (closePort2) channel.port2.close();
+    };
+    timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error('Offline cache verification timed out.'));
+    }, 5000);
+    channel.port1.onmessage = event => {
+      cleanup();
       resolve(event.data);
     };
-    worker.postMessage({ type: 'verify' }, [channel.port2]);
+    try {
+      worker.postMessage({ type: 'verify' }, [channel.port2]);
+    } catch (error) {
+      cleanup(true);
+      reject(error);
+    }
   });
-  if (!result.ready || result.buildId !== __BUILD_ID__)
+  if (!result?.ready || result.buildId !== __BUILD_ID__)
     throw new Error('This build is not fully cached. Close other tabs and reload before offline use.');
   return 'Offline assets verified for this build. Browser storage can still be cleared or evicted.';
 }
