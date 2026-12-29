@@ -42,4 +42,4 @@ jobs:
           advanced-security: false
           annotations: false
           online-audits: false
-          version: 1.33.1
+          version: latest
