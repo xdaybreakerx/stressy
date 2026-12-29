@@ -39,6 +39,17 @@ Add `?sim=1&timescale=600` to the development address. It uses virtual time and 
 - A regression test should fail without the fix. Check that before committing.
 - On Linux without a graphics card, headless Firefox has no WebGL2. Run it as CI does: `xvfb-run -a npm run test:e2e -- --project=firefox --headed`.
 
+### Optional secret scanning hook
+
+Install Gitleaks separately, then enable the tracked staged-file hook in this checkout:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+The hook scans staged changes with redacted output. To opt out again, run `git config --unset core.hooksPath`.
+CI also scans changes with Gitleaks. If a real secret is detected, treat it as exposed and rotate it; do not paste it into an issue or pull request.
+
 Pull requests run the unit tests and build, then the browser tests in Chromium on Linux and Windows, Firefox on Linux and WebKit on macOS. These are virtual machines, so passing is not evidence from real hardware. Failed runs keep traces for seven days, so use made-up data in tests.
 
 ## Pull requests

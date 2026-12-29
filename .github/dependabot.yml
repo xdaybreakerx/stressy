@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - '**/*'
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      compatible-patch-minor:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Keep the TypeScript 7 upgrade deferred until its compatibility review.
+      - dependency-name: typescript
+        versions:
+          - '7.x'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      compatible-patch-minor:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
